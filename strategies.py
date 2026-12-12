@@ -104,6 +104,7 @@ def simulate_backtest(
     Results are reported in R (1R = the distance from entry to stop-loss), after
     subtracting `cost_pct` (round-trip spread + fees, % of price) from every trade.
     If a bar touches both stop and target, the stop is assumed to hit first.
+    A bar that opens past the stop (a gap) exits at its open, which can lose more than 1R.
     """
     if min_trades is None:
         from rute_config import MIN_BACKTEST_TRADES
@@ -182,6 +183,11 @@ def simulate_backtest(
 
             if hit_tp or hit_sl or timeout:
                 exit_price = take_profit if hit_tp else (stop_loss if hit_sl else closes[i])
+                # A gap past the stop fills at the bar's open: stops are not guaranteed. A gap past the
+                # target is still booked at the target, so the result never flatters.
+                if hit_sl:
+                    bar_open = float(opens[i])
+                    exit_price = min(stop_loss, bar_open) if trade_type == 1 else max(stop_loss, bar_open)
                 move = (exit_price - entry_price) if trade_type == 1 else (entry_price - exit_price)
                 cost = entry_price * (cost_pct / 100.0)
                 net_move = move - cost

@@ -426,6 +426,7 @@
     let mobileUrl = '';
     let soundEnabled = localStorage.getItem('rute.sound') !== 'off';
     let countdown = 60;
+    let nextScanAt = Date.now() + 60000;   // by the clock: browsers slow timers in background tabs
     let countdownInterval = null;
     let scanning = false;
     let scanOffline = false;   // the last scan could not reach the server
@@ -625,13 +626,13 @@
         scanOffline = false;
         renderAll();
         if (!data.pending) refreshAnalysis();
-        countdown = data.pending ? 5 : SCAN_EVERY;   // a waiting scan is checked again soon
+        scanIn(data.pending ? 5 : SCAN_EVERY);   // a waiting scan is checked again soon
         if (soundEnabled && scanData.top_setups && scanData.top_setups.length > prev && prev > 0) playChime();
       } catch (e) {
         if (e.offline) {
           if (!scanOffline) showToast(e.message);   // once, not every minute
           scanOffline = true;
-          countdown = 15;                            // try again soon
+          scanIn(15);                                // try again soon
         } else {
           showToast(e.message || 'Scan failed');
         }
@@ -677,15 +678,23 @@
       el.textContent = `Scanned ${timeOf(scanData.timestamp)} · next in ${countdown}s`;
     }
 
+    function scanIn(sec) {
+      nextScanAt = Date.now() + sec * 1000;
+      countdown = sec;
+    }
+
     function startAutoScanTimer() {
       if (countdownInterval) clearInterval(countdownInterval);
-      countdown = SCAN_EVERY;
-      countdownInterval = setInterval(() => {
-        if (!scanning) countdown--;
-        document.getElementById('scanProgress').style.transform = `scaleX(${Math.max(0, countdown) / SCAN_EVERY})`;
+      scanIn(SCAN_EVERY);
+      const tick = () => {
+        if (!scanning) countdown = Math.max(0, Math.ceil((nextScanAt - Date.now()) / 1000));
+        document.getElementById('scanProgress').style.transform = `scaleX(${Math.min(1, countdown / SCAN_EVERY)})`;
         updateScanContext();
-        if (countdown <= 0) { countdown = SCAN_EVERY; triggerScan(false); }
-      }, 1000);
+        if (!scanning && countdown <= 0) { scanIn(SCAN_EVERY); triggerScan(false); }
+      };
+      countdownInterval = setInterval(tick, 1000);
+      // Back on the tab after a while: scan now instead of showing old setups until the next tick.
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
     }
 
     // ---------------------------------------------------------------

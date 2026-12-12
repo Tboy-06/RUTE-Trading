@@ -168,3 +168,28 @@ def test_journal_expires_old_setups():
     events = TradeJournal.update_prices({"OLD-USD": 49.5}, now_ts=time.time() + 72 * 3600)
     ev = [e for e in events if e["symbol"] == "OLD-USD"][0]
     assert ev["status"] == "EXPIRED" and ev["r"] == pytest.approx(0.5)
+
+
+def test_a_gap_through_the_stop_loses_more_than_1r():
+    """A weekend gap jumps over the stop: the trade exits at the gap open, not at the stop price."""
+    prices = np.full(60, 100.0)
+    prices[41:] = 90.0                        # price opens 10% lower two bars after entry
+    df = _frame(prices)
+    signals = pd.Series(0, index=df.index)
+    signals.iloc[39] = 1                      # buy at the open of bar 40 (100)
+    bt = simulate_backtest(df, signals, rr_ratio=2.0, atr_multiplier=1.0, min_trades=1)
+    t = bt["trades"][0]
+    assert t["exit_reason"] == "SL"
+    assert t["exit_price"] == pytest.approx(90.0)
+    assert t["r"] < -1.5
+
+
+def test_a_gap_through_the_target_is_booked_at_the_target():
+    """Gaps in your favour are not credited, so results never flatter."""
+    prices = np.full(60, 100.0)
+    prices[41:] = 110.0
+    df = _frame(prices)
+    signals = pd.Series(0, index=df.index)
+    signals.iloc[39] = 1
+    t = simulate_backtest(df, signals, rr_ratio=2.0, atr_multiplier=1.0, min_trades=1)["trades"][0]
+    assert t["exit_reason"] == "TP" and t["exit_price"] < 110.0

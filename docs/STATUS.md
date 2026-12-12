@@ -26,9 +26,11 @@ history and is no longer updated.
 | Data checks | NYSE holidays and early closes, forex closed on 25 Dec and 1 Jan; bad price data is skipped and doubtful data gets a warning |
 | Live chart | Candle sizes 1m, 5m, 15m, 30m, 1h, 2h, 4h and 1D like TradingView; the last candle updates every 5 seconds with a countdown to its close; times in your time zone; the market's numbers are checked again after every scan |
 | Trade picks | Every setup is graded best pick, riskier option or not recommended, with the reasons it could work and what can go wrong; a Guide page explains how to practise a trade |
+| Scan per candle size | Each candle size keeps its own scan; switching sizes never shows another size's setups, and a background scan gives way to the size on screen. The page says when it cannot reach RUTE and counts down by the clock, so a background tab is never half an hour behind |
+| Honest backtests | A gap past the stop exits at the gap's open (it can lose more than 1R); gaps past the target are not credited |
 | Interface | Redesigned: sidebar with Setups, Markets, Analysis, Strategy lab, Paper trading, Journal and Settings; bottom tab bar on phones; one stylesheet, no Tailwind; the phone link and QR code live in Settings |
 
-207 automated tests, all offline. The trade checker now runs 24 checks.
+222 automated tests, all offline. The trade checker now runs 24 checks.
 
 Phase 6 (forward-testing) is not code: it is the journal collecting real results while RUTE runs.
 It needs at least 4 weeks of running time, and the brain needs 300 closed setups.
