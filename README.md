@@ -1,8 +1,8 @@
-# RUTE Scanner
+# RUTE Trading
 
 RUTE scans about 270 markets (crypto, forex, US stocks, indices, commodities), backtests four
 strategies on each one, and lists every live setup. Anyone with an account can pick a setup and
-take it as a **practice trade**. Before any trade goes through, RUTE runs 19 checks and tells you,
+take it as a **practice trade**. Before any trade goes through, RUTE runs 24 checks and tells you,
 in plain words, what is wrong with it.
 
 It runs on your own laptop, uses only free data, and never touches real money.
@@ -15,10 +15,12 @@ It runs on your own laptop, uses only free data, and never touches real money.
 - **Honest scanner.** Backtests report results in R (1R = the distance from entry to stop), after
   trading costs. A strategy needs at least 20 past trades on a market before it counts as
   "proven". Setups are ranked by average R, not win rate. Signals come from finished candles only,
-  and the live stop and target are the ones the backtest tested. Closed markets are not listed.
+  and the live stop and target are the ones the backtest tested. Closed markets (including NYSE
+  holidays and early closes) are not listed, and markets whose free data looks broken are skipped.
 - **Trade checker.** Every trade, manual or automatic, gets PASS / WARN / BLOCK on: kill switch,
-  market type allowed, broker can trade it, market open, daily loss limit (realised and open
-  losses), max open trades, duplicate, stale scan, stop already hit or too close, target already
+  market type allowed, market not hidden by you, broker can trade it, market open, daily loss limit
+  (realised and open losses), maximum drawdown, losing streak, cooldown after a loss on that market,
+  max open trades, duplicate, price data quality, stale scan, stop already hit or too close, target already
   reached, price ran away from the entry, reward vs risk, position size, backtest record,
   stacking the same bet, spread, high-impact news in the next hour, and brain advice.
 - **Paper trading.** $10,000 of play money per user, fills at the live price with costs charged
@@ -29,7 +31,16 @@ It runs on your own laptop, uses only free data, and never touches real money.
 - **Auto mode (off by default).** Takes only proven, positive-edge setups whose checks all pass with
   no warnings, up to a daily cap.
 - **Kill switch** that blocks new trades, turns auto mode off and closes everything.
-- **Telegram alerts** when trades open and close.
+- **Strategy Lab.** Walk-forward tuning of each strategy per market: tuned settings are offered
+  only when they clearly beat the normal ones on data the tuner never saw. Build your own
+  strategies from 12 conditions and backtest them on any market.
+- **Charts.** Candlestick charts ([TradingView Lightweight Charts](https://github.com/tradingview/lightweight-charts),
+  Apache-2.0) with the setup's entry, stop and target, your open trade and your past trades.
+- **Performance.** Win rate, average R, profit factor, worst drop, balance curve, results by
+  strategy and market type, in dollars or Naira, and a CSV export of every trade.
+- **Your lists.** Star markets to see them first; hide markets so they are never shown or traded.
+- **Telegram.** Alerts when trades open and close, a daily brief, and commands (/status,
+  /positions, /top, /brief, /pause, /resume). Commands never open trades.
 - **Accounts.** Admin account created on first run; scrypt-hashed passwords; HttpOnly session
   cookies; lockout after 5 wrong passwords; every API call needs a login.
 - **Brain (advice only).** A small model trained on RUTE's own forward-test journal. It stays off
@@ -68,12 +79,16 @@ All tests run offline.
 | File | What it does |
 |---|---|
 | `scanner.py`, `strategies.py`, `market_data.py` | Scan, backtests, data |
-| `trade_checker.py` | The 19 checks |
+| `trade_checker.py`, `protections.py` | The 24 checks |
 | `paper_engine.py` | Paper account, sizing, stop/target monitor |
 | `brokers.py`, `broker_*.py` | Practice broker adapters and routing |
 | `auto_trader.py`, `risk_controls.py` | Auto mode, kill switch |
 | `auth.py`, `auth_api.py` | Logins and users |
 | `secrets_store.py` | Encrypted keys |
+| `strategy_tuning.py`, `custom_strategy.py`, `lab_api.py` | Strategy Lab |
+| `performance.py`, `user_lists.py`, `insights_api.py` | Performance, lists, chart data |
+| `daily_brief.py`, `telegram_bot.py` | Telegram brief and commands |
+| `market_hours.py`, `data_health.py` | Holidays, trading hours, data checks |
 | `brain.py` | The brain |
 | `trade_journal.py` | Forward-test journal (the brain's training data) |
 | `docs/IMPLEMENTATION_PLAN.md` | The plan, including the Nigerian legal notes |

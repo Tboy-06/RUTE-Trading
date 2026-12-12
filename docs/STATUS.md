@@ -2,19 +2,30 @@
 
 Last updated 2026-12-12.
 
+The public repository is `Tboy-06/RUTE-Trading`: one clean history, no local data, no
+third-party screenshots. The old private repository `Tboy-06/RUTE` keeps the phase-by-phase
+history and is no longer updated.
+
 ## Built and tested
 
-| Phase | What | Branch |
-|---|---|---|
-| 0 | Local setup, launchers, plan | `phase-0/setup` |
-| 1 | Honest scanner: R after costs, 20-trade minimum, closed candles, matching live/backtest levels, market hours | `phase-1/honest-scanner` |
-| 2 | Paper trading engine, "Take trade" button, Paper Trading tab | `phase-2/paper-trading` |
-| 3 | Trade checker (19 checks), risk settings panel, free news calendar | `phase-3/trade-checker` |
-| 4 | Logins, admin, users, sessions, lockout, protected API | `phase-4/users` |
-| 5 | Practice brokers (Alpaca paper, Binance testnet, MT5 demo), encrypted keys, auto mode, kill switch, Telegram | `phase-5/brokers-risk` |
-| 7 | Brain: walk-forward tested, on only when it beats "take every setup" | `phase-7/brain` |
+| Part | What |
+|---|---|
+| Phase 0 | Local setup, launchers, plan |
+| Phase 1 | Honest scanner: R after costs, 20-trade minimum, closed candles, matching live/backtest levels, market hours |
+| Phase 2 | Paper trading engine, "Take trade" button, Paper Trading tab |
+| Phase 3 | Trade checker, risk settings panel, free news calendar |
+| Phase 4 | Logins, admin, users, sessions, lockout, protected API |
+| Phase 5 | Practice brokers (Alpaca paper, Binance testnet, MT5 demo), encrypted keys, auto mode, kill switch, Telegram alerts |
+| Phase 7 | Brain: walk-forward tested, on only when it beats "take every setup" |
+| Strategy Lab | Walk-forward tuning of each strategy per market (applied only when it clearly beats the normal settings), and your own strategies built from 12 conditions |
+| Protections | Pause after a losing streak, cooldown on a market after a loss on it, stop at a maximum drawdown |
+| Telegram | Daily brief at the hour you pick, and commands: /status /positions /top /brief /pause /resume |
+| Charts | Candlestick chart with the setup's entry, stop and target, your open trade, and your past entries and exits |
+| Performance | Win rate, average R, profit factor, worst drop, balance curve, results by strategy and market type, Naira view, CSV export |
+| Your lists | Star markets to show them first, hide markets so they are never shown or traded |
+| Data checks | NYSE holidays and early closes, forex closed on 25 Dec and 1 Jan; bad price data is skipped and doubtful data gets a warning |
 
-`main` has everything. 99 automated tests, all offline.
+175 automated tests, all offline. The trade checker now runs 24 checks.
 
 Phase 6 (forward-testing) is not code: it is the journal collecting real results while RUTE runs.
 It needs at least 4 weeks of running time, and the brain needs 300 closed setups.
@@ -22,49 +33,54 @@ It needs at least 4 weeks of running time, and the brain needs 300 closed setups
 ## What the first full scan showed
 
 Of 1,080 strategy-and-market backtests, 1,031 had enough trades to count. Only 258 of those made
-money after costs. Every strategy averaged a loss on crypto. The scanner now says this on each
-setup instead of hiding it.
+money after costs. Every strategy averaged a loss on crypto. The scanner says this on each
+setup instead of hiding it. Tuning tests on real data (EURUSD MACD, S&P 500 liquidity sweep) both
+came back "keep the normal settings": the tuned versions were not clearly better.
 
 ## Needs you
 
 ### Do before using it
 1. **Create the admin account.** Open http://localhost:8080 on the laptop. Use a strong password
    you do not use anywhere else.
-2. **Turn on two-factor login on GitHub** (Settings > Password and authentication).
-3. **Decide whether `Tboy-06/RUTE` stays private.** It is private now.
+2. **Licence for the public repo.** It has none, so by default others may read it but not reuse
+   it. Add one (for example MIT) only if you want people to reuse the code.
 
 ### Optional: free practice accounts (only you can create these)
-4. **Alpaca paper:** sign up at alpaca.markets with an email, open the Paper account, generate an
+3. **Alpaca paper:** sign up at alpaca.markets with an email, open the Paper account, generate an
    API key ID and secret. Paste them in Paper Trading > Where trades go.
-5. **Binance Spot Testnet:** log in at testnet.binance.vision with GitHub, generate an HMAC key.
-6. **MT5 demo:** install MetaTrader 5, open a demo account with any broker, then run
+4. **Binance Spot Testnet:** log in at testnet.binance.vision with GitHub, generate an HMAC key.
+5. **MT5 demo:** install MetaTrader 5, open a demo account with any broker, then run
    `venv\Scripts\pip install MetaTrader5`. Enter the account number, password and server.
-7. **Telegram alerts:** create a bot with @BotFather and paste its token (admin box). Each user
-   messages the bot once and puts their chat id in Risk settings.
+6. **Telegram:** create a bot with @BotFather and paste its token (admin box). Send the bot
+   `/start`; it replies with your chat id. Put that in Risk settings. The daily brief comes at
+   the hour set there (6 UTC = 7am Lagos; -1 turns it off).
 
 ### Your trading knowledge
-8. **Default risk settings.** 1% risk per trade, 3% daily loss limit, 8 open trades, stop to
-   breakeven at +1R, trailing off, block if price ran 0.5R past entry. Auto mode: score 10+,
-   5 trades a day. Change them if they do not fit how you trade.
-9. **The strategies.** Most lose after costs. Decide which to keep, tune or replace; your own
-   setups can be added as a fifth strategy.
-10. **Who gets accounts.** Self sign-up is closed. Add people as admin, or open sign-up.
+7. **Default risk settings.** 1% risk per trade, 3% daily loss limit, 8 open trades, stop to
+   breakeven at +1R, trailing off, block if price ran 0.5R past entry. Protections: pause 12
+   hours after 3 losses in a row, 4-hour cooldown on a market after a loss there, stop at a 15%
+   drawdown. Auto mode: score 10+, 5 trades a day. Change them if they do not fit how you trade.
+8. **The strategies.** Most lose after costs. Use the Strategy Lab to test tuned settings or your
+   own rules; only apply what it says is clearly better.
+9. **Who gets accounts.** Self sign-up is closed. Add people as admin, or open sign-up.
 
 ### Legal, before anyone else uses it or money is involved
-11. Under Nigeria's Investments and Securities Act 2025, giving trade signals or running trades
+10. Under Nigeria's Investments and Securities Act 2025, giving trade signals or running trades
     for other people can need SEC registration, and digital-asset activity has its own rules
     (ARIP). Keep RUTE as private practice until a lawyer has looked at it. Details are in
     `IMPLEMENTATION_PLAN.md`.
 
 ### Check for yourself
-12. Take a few paper trades and watch them close in the Paper Trading tab.
-13. Known limits:
-    - Market holidays are not modelled.
+11. Take a few paper trades and watch them close in the Paper Trading tab and the Performance card.
+12. Known limits:
     - Stops only work while the laptop runs RUTE. Alpaca stock trades are the exception: their
       stop and target sit at Alpaca.
+    - Unplanned exchange closures (days of mourning, storms) are not known in advance.
+    - Tuned settings are saved per market and strategy, not per candle size.
+    - Naira amounts use today's rate for every trade, not the rate on the day of each trade.
     - The trade check takes 2 to 4 seconds on this connection.
     - The `/api/tunnel` phone link counts everyone as one address for the login lockout.
-14. `rute_app.db` was committed once in Phase 2 and removed in the next commit. At that point it
-    held only a test paper trade, no passwords or keys. It is still in git history. Purging it is
-    optional.
-15. Optional: clean up the old `aremu2006/rute-ai-trading-bot` repo.
+    - The chart library loads from unpkg.com the first time a chart opens, so charts need internet.
+13. The private repo `Tboy-06/RUTE` still has an old `rute_app.db` in its history (a test paper
+    trade, no passwords or keys). The public repo does not. Purging it is optional.
+14. Optional: clean up the old `aremu2006/rute-ai-trading-bot` repo.
