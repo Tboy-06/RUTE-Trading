@@ -42,6 +42,10 @@ async def lifespan(app_: FastAPI):
     auto_trader.start()
     import brain
     brain.start()
+    import daily_brief
+    import telegram_bot
+    daily_brief.start()
+    telegram_bot.start()
     yield
 
 

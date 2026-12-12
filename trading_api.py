@@ -45,6 +45,7 @@ _SETTING_RULES = {
     "loss_streak_pause_hours": (float, 1.0, 168.0),
     "symbol_cooldown_hours": (float, 0.0, 72.0),
     "max_drawdown_pct": (float, 0.0, 90.0),
+    "brief_hour_utc": (int, -1, 23),
 }
 _BOOL_SETTINGS = {"trailing_enabled", "auto_mode", "auto_require_brain", "kill_switch"}
 _BROKERS = {"paper", "alpaca_paper", "binance_testnet", "mt5_demo"}

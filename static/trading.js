@@ -219,6 +219,7 @@
     ['auto_max_trades_per_day', 'Auto: max trades per day', 'number', '0', '50', '1'],
     ['auto_require_brain', 'Auto: only when the brain says TAKE', 'checkbox'],
     ['telegram_chat_id', 'Telegram chat id (for alerts)', 'text'],
+    ['brief_hour_utc', 'Daily Telegram brief at hour (UTC; Lagos = UTC+1; -1 = off)', 'number', '-1', '23', '1'],
   ];
   const MARKETS = ['crypto', 'forex', 'stock', 'index', 'commodity'];
 
