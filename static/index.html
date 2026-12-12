@@ -428,6 +428,7 @@
     let countdown = 60;
     let countdownInterval = null;
     let scanning = false;
+    let scanOffline = false;   // the last scan could not reach the server
     let loadingAsset = null;
     const SCAN_EVERY = 60;
     const VIEWS = ['setups', 'markets', 'analysis', 'lab', 'paper', 'journal', 'settings', 'guide'];
@@ -550,7 +551,7 @@
         if (!el) return;
         const act = el.dataset.act;
         if (act === 'analyze') openAnalysis(el.dataset.symbol);
-        else if (act === 'trade') RUTE.openTrade(el.dataset.symbol, el.dataset.strategy || '', el.dataset.action);
+        else if (act === 'trade') RUTE.openTrade(el.dataset.symbol, el.dataset.strategy || '', el.dataset.action, el.dataset.interval || currentInterval);
         else if (act === 'copy-setup') copyTrade(Number(el.dataset.i));
         else if (act === 'page') goToPage(Number(el.dataset.page));
         else if (act === 'pick-asset') loadAssetForChart(el.dataset.symbol);
@@ -621,12 +622,19 @@
         if (iv !== currentInterval) return;   // the candle size changed while this was loading
         const prev = scanData && scanData.top_setups ? scanData.top_setups.length : 0;
         scanData = data;
+        scanOffline = false;
         renderAll();
         if (!data.pending) refreshAnalysis();
         countdown = data.pending ? 5 : SCAN_EVERY;   // a waiting scan is checked again soon
         if (soundEnabled && scanData.top_setups && scanData.top_setups.length > prev && prev > 0) playChime();
       } catch (e) {
-        showToast(e.message || 'Scan failed');
+        if (e.offline) {
+          if (!scanOffline) showToast(e.message);   // once, not every minute
+          scanOffline = true;
+          countdown = 15;                            // try again soon
+        } else {
+          showToast(e.message || 'Scan failed');
+        }
       } finally {
         scanning = false;
         icn.classList.remove('spin');
@@ -658,7 +666,12 @@
 
     function updateScanContext() {
       const el = document.getElementById('ctxScan');
+      el.classList.toggle('offline', scanOffline && !scanning);
       if (scanning) { el.textContent = 'Scanning'; return; }
+      if (scanOffline) {
+        el.textContent = `Can't reach RUTE${scanData && scanData.timestamp ? ` · results from ${timeOf(scanData.timestamp)}` : ''} · retrying in ${countdown}s`;
+        return;
+      }
       if (!scanData) { el.textContent = 'Waiting for the first scan'; return; }
       if (scanData.pending) { el.textContent = `Queued: ${labelInterval(scanData.interval)} scan starts when the current one ends`; return; }
       el.textContent = `Scanned ${timeOf(scanData.timestamp)} · next in ${countdown}s`;
@@ -768,7 +781,7 @@
           </dl>
           <div class="stack" style="gap:8px">${reasonsHtml(s)}</div>
           <div class="setup-actions">
-            <button type="button" class="btn ${lvl === 'avoid' ? '' : 'btn-primary'}" data-act="trade" data-symbol="${sym}" data-strategy="${esc(s.strategy_id || '')}" data-action="${esc(s.action)}">Practice trade</button>
+            <button type="button" class="btn ${lvl === 'avoid' ? '' : 'btn-primary'}" data-act="trade" data-symbol="${sym}" data-strategy="${esc(s.strategy_id || '')}" data-action="${esc(s.action)}" data-interval="${esc(s.interval || '')}">Practice trade</button>
             <button type="button" class="btn" data-act="analyze" data-symbol="${sym}">${icon('chart')}Chart</button>
             <button type="button" class="icon-btn icon-btn-outline" data-act="copy-setup" data-i="${i}" aria-label="Copy ${esc(s.name)} setup" title="Copy the setup as text">${icon('copy')}</button>
           </div>
@@ -983,7 +996,7 @@
           <td class="num" data-label="Price">${fmtPrice(r.current_price)}</td>
           <td class="num ${signCls(r.change_pct)}" data-label="Change">${fmtPct(r.change_pct)}</td>
           <td data-label="Bias" class="nowrap"><span>${r.confluence === 'NEUTRAL' || !r.confluence ? '<span class="t2">Neutral</span>' : sideHtml(r.confluence)} <span class="t3 mono">${esc(r.confluence_score ?? '')}%</span></span></td>
-          <td class="num" data-label="Avg win rate">${esc(r.avg_win_rate ?? '--')}%</td>
+          <td class="num" data-label="Avg win rate">${r.avg_win_rate ? `${esc(r.avg_win_rate)}%` : '<span class="t3" title="No proven strategy is signalling on this market">--</span>'}</td>
           <td class="act"><button type="button" class="btn btn-sm btn-quiet" data-act="analyze" data-symbol="${esc(r.symbol)}">${icon('chart')}Analyze</button></td>
         </tr>`).join('')
         : `<tr><td colspan="7" class="empty">No markets match. Press Analyze ticker to open an exact ticker such as AAPL or EURUSD=X.</td></tr>`;

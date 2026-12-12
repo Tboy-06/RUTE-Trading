@@ -22,6 +22,7 @@ class TradeRequest(BaseModel):
     symbol: str
     strategy_id: Optional[str] = None
     action: Optional[str] = None
+    interval: Optional[str] = None
     acknowledge_warnings: bool = False
 
 
@@ -52,6 +53,17 @@ _BROKERS = {"paper", "alpaca_paper", "binance_testnet", "mt5_demo"}
 _MARKETS = {"crypto", "forex", "stock", "index", "commodity"}
 
 
+def _as_bool(name: str, v: Any) -> bool:
+    """bool("false") is True in Python, so text is read by its meaning."""
+    if isinstance(v, bool):
+        return v
+    if isinstance(v, (int, float)) and v in (0, 1):
+        return bool(v)
+    if isinstance(v, str) and v.strip().lower() in ("true", "1", "on", "yes", "false", "0", "off", "no", ""):
+        return v.strip().lower() in ("true", "1", "on", "yes")
+    raise HTTPException(400, f"{name} must be on or off")
+
+
 def clean_settings(changes: Dict[str, Any]) -> Dict[str, Any]:
     out: Dict[str, Any] = {}
     for k, v in changes.items():
@@ -65,7 +77,7 @@ def clean_settings(changes: Dict[str, Any]) -> Dict[str, Any]:
                 raise HTTPException(400, f"{k} must be between {lo} and {hi}")
             out[k] = val
         elif k in _BOOL_SETTINGS:
-            out[k] = bool(v)
+            out[k] = _as_bool(k, v)
         elif k == "default_broker":
             if v not in _BROKERS:
                 raise HTTPException(400, "unknown broker")
@@ -104,7 +116,7 @@ def reset_account(user=Depends(current_user)):
 
 
 def _prepare(req: TradeRequest, user: Dict[str, Any]):
-    setup = trade_checker.find_listed_setup(req.symbol, req.strategy_id, req.action)
+    setup = trade_checker.find_listed_setup(req.symbol, req.strategy_id, req.action, req.interval)
     if not setup:
         raise HTTPException(404, "This setup is no longer on the list. Refresh and pick again.")
     live = get_live_price(setup["symbol"])

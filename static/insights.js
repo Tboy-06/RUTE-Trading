@@ -72,7 +72,7 @@
     const form = isAdmin() ? `
       <form id="tuneForm" class="form-row" aria-labelledby="tuneCard-h">
         <label class="field" style="flex: 1 1 160px"><span>Market</span>
-          <input id="tuneSymbol" name="symbol" list="rute-symbols" required maxlength="20" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="EURUSD=X" class="input mono"></label>
+          <input id="tuneSymbol" name="symbol" list="rute-symbols" required maxlength="20" autocomplete="off" autocapitalize="none" spellcheck="false" value="EURUSD=X" class="input mono"></label>
         <label class="field" style="flex: 2 1 220px"><span>Strategy</span>
           <select id="tuneStrategy" name="strategy_id" class="select">${strategyOptions()}</select></label>
         <div class="field"><span>Candles</span>${intervalSeg('interval', '1h')}</div>
@@ -321,8 +321,17 @@
       if ((data.markers || []).length) L.createSeriesMarkers(series, data.markers);
       // Show the latest ~120 candles, like TradingView; scroll or pinch to see the rest.
       const n = data.candles.length;
-      if (n > 120) chart.timeScale().setVisibleLogicalRange({ from: n - 120, to: n + 3 });
-      else chart.timeScale().fitContent();
+      const frame = () => {
+        if (n > 120) chart.timeScale().setVisibleLogicalRange({ from: n - 120, to: n + 3 });
+        else chart.timeScale().fitContent();
+      };
+      // Drawn while its page is hidden, the chart has no width yet and the range comes out squeezed:
+      // wait until it is on screen.
+      if (el.clientWidth > 0) frame();
+      else {
+        const ro = new ResizeObserver(() => { if (el.clientWidth > 0) { ro.disconnect(); requestAnimationFrame(frame); } });
+        ro.observe(el);
+      }
       charts.set(el, chart);
       el._live = { series, symbol, interval, lastTime: data.candles[n - 1].time, lastClose: last, precision };
       el.setAttribute('aria-label', `${symbol} ${interval} candles${s ? `, entry ${s.entry}, stop ${s.sl}, target ${s.tp1}` : ''}`);

@@ -8,7 +8,18 @@
     if (sameSite) {
       init = { ...init, credentials: 'same-origin', headers: { ...(init.headers || {}), 'X-RUTE': '1' } };
     }
-    const res = await realFetch(input, init);
+    let res;
+    try {
+      res = await realFetch(input, init);
+    } catch (e) {
+      // "Failed to fetch" says nothing useful: the usual cause is that RUTE was closed or the Wi-Fi dropped.
+      if (sameSite && e && e.name === 'TypeError') {
+        const err = new Error("Can't reach RUTE. Check it is still running on the laptop");
+        err.offline = true;
+        throw err;
+      }
+      throw e;
+    }
     if (sameSite && res.status === 401 && !location.pathname.endsWith('/login.html') && !url.includes('/api/auth/')) {
       location.href = '/login.html';
     }

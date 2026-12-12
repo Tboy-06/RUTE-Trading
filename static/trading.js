@@ -112,9 +112,9 @@
     document.getElementById('tmGo')?.addEventListener('click', () => RUTE.confirmTrade());
   }
 
-  RUTE.openTrade = async (symbol, strategyId, action) => {
+  RUTE.openTrade = async (symbol, strategyId, action, interval) => {
     ensureModal();
-    pending = { symbol, strategy_id: strategyId, action };
+    pending = { symbol, strategy_id: strategyId, action, interval: interval || null };
     document.getElementById('tmTitle').textContent = 'Checking the trade';
     document.getElementById('tmBody').innerHTML = '<p class="muted-block">Running 24 checks against the live price</p>';
     document.getElementById('tmFooter').innerHTML = '';

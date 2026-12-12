@@ -156,3 +156,12 @@ def test_logout(client):
     assert client.get("/api/auth/me").status_code == 200
     client.post("/api/auth/logout", headers=H)
     assert client.get("/api/auth/me").status_code == 401
+
+
+def test_huge_passwords_are_refused_without_hashing(monkeypatch):
+    assert auth.password_problem("x" * 129, "someone")
+    called = []
+    monkeypatch.setattr(auth, "verify_password", lambda *a: called.append(1) or False)
+    out = auth.login("nobody-" + uuid.uuid4().hex[:6], "x" * 100_000, "10.9.9.9")
+    assert out["ok"] is False and out["status"] == 401
+    assert called == []

@@ -432,6 +432,11 @@ def _start_scan(interval: str) -> Optional[Dict[str, Any]]:
         try:
             chunk_size = 15
             for i in range(0, len(extended_assets), chunk_size):
+                waiting = _QUEUED - {interval}
+                if waiting:
+                    # Someone is waiting for another candle size: give way. This size refreshes later.
+                    logger.info(f"{interval} scan stopped early for a waiting {', '.join(sorted(waiting))} scan")
+                    return
                 chunk = extended_assets[i:i + chunk_size]
                 with ThreadPoolExecutor(max_workers=8) as ex:
                     futs = [ex.submit(_worker, a) for a in chunk]

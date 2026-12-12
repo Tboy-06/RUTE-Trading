@@ -110,3 +110,13 @@ def test_scan_rejects_unknown_candle_size(client):
     assert client.get("/api/scan/force?interval=7m").status_code == 400
     assert client.get("/api/asset/AAA?interval=7m").status_code == 400
     assert client.get("/api/scan/custom?symbol=AAA&interval=7m").status_code == 400
+
+
+def test_switch_settings_read_text_values_correctly():
+    import trading_api
+    from fastapi import HTTPException
+    assert trading_api.clean_settings({"kill_switch": "false"})["kill_switch"] is False
+    assert trading_api.clean_settings({"auto_mode": "true"})["auto_mode"] is True
+    assert trading_api.clean_settings({"auto_mode": 0})["auto_mode"] is False
+    with pytest.raises(HTTPException):
+        trading_api.clean_settings({"kill_switch": "maybe"})

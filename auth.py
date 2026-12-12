@@ -23,6 +23,7 @@ SESSION_DAYS = 7
 MAX_FAILS = 5
 FAIL_WINDOW = 15 * 60
 MIN_PASSWORD_LEN = 10
+MAX_PASSWORD_LEN = 128   # hashing is slow on purpose; a huge "password" would tie the laptop up
 
 _SCRYPT_N, _SCRYPT_R, _SCRYPT_P = 2 ** 14, 8, 1
 
@@ -53,6 +54,8 @@ def verify_password(password: str, stored: Optional[str]) -> bool:
 def password_problem(password: str, username: str = "") -> Optional[str]:
     if len(password) < MIN_PASSWORD_LEN:
         return f"Password must be at least {MIN_PASSWORD_LEN} characters."
+    if len(password) > MAX_PASSWORD_LEN:
+        return f"Password must be at most {MAX_PASSWORD_LEN} characters."
     if username and username.lower() in password.lower():
         return "Password must not contain the username."
     if password.lower() in ("password123", "1234567890", "qwertyuiop", "rutescanner"):
@@ -153,6 +156,9 @@ def login(username: str, password: str, ip: str) -> Dict[str, Any]:
     global _DUMMY_HASH
     if is_locked(username, ip):
         return {"ok": False, "status": 429, "error": "Too many failed attempts. Wait 15 minutes."}
+    if len(password) > MAX_PASSWORD_LEN or len(username) > 64:
+        record_fail(username[:64], ip)
+        return {"ok": False, "status": 401, "error": "Wrong username or password."}
     user = rute_db.get_user_by_name(username.strip())
     if not user or not user.get("pw_hash") or not user.get("is_active"):
         # Spend the same time as a real check so usernames cannot be guessed by timing.

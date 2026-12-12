@@ -375,14 +375,17 @@ CHECKS: List[Callable[[CheckContext], Optional[Dict[str, str]]]] = [
 # Entry points
 # ---------------------------------------------------------------
 
-def find_listed_setup(symbol: str, strategy_id: Optional[str], action: Optional[str]) -> Optional[Dict[str, Any]]:
-    """Trades are only taken from setups the scanner is currently listing (never from client-sent numbers)."""
+def find_listed_setup(symbol: str, strategy_id: Optional[str], action: Optional[str],
+                      interval: Optional[str] = None) -> Optional[Dict[str, Any]]:
+    """Trades are only taken from setups the scanner is currently listing (never from client-sent numbers).
+    Looks through every candle size, the one on the user's screen first, then the newest scan."""
     import scanner
-    for s in scanner.all_listed_setups():   # every candle size, newest scan first
-        if s["symbol"] == symbol and (not strategy_id or s.get("strategy_id") == strategy_id) \
-                and (not action or s["action"] == action):
-            return dict(s)
-    return None
+    found = [s for s in scanner.all_listed_setups()
+             if s["symbol"] == symbol and (not strategy_id or s.get("strategy_id") == strategy_id)
+             and (not action or s["action"] == action)]
+    if interval:
+        found.sort(key=lambda s: s.get("interval") != interval)   # stable: newest stays first in each group
+    return dict(found[0]) if found else None
 
 
 def check_trade(user_id: int, setup: Dict[str, Any], live_price: float,

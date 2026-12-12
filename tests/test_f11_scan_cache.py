@@ -73,3 +73,31 @@ def test_trade_check_finds_setups_from_any_candle_size(fake_scanner, monkeypatch
     assert trade_checker.find_listed_setup("AAA", None, "BUY")["symbol"] == "AAA"
     assert trade_checker.find_listed_setup("BBB", None, "SELL")["symbol"] == "BBB"
     assert trade_checker.find_listed_setup("CCC", None, None) is None
+
+
+def test_trade_check_prefers_the_candle_size_on_screen(fake_scanner, monkeypatch):
+    monkeypatch.setitem(scanner._SCANS, "15m", {"timestamp": 2, "interval": "15m", "top_setups": [
+        {"symbol": "AAA", "action": "BUY", "interval": "15m", "entry": 1.0}]})
+    monkeypatch.setitem(scanner._SCANS, "1h", {"timestamp": 5, "interval": "1h", "top_setups": [
+        {"symbol": "AAA", "action": "BUY", "interval": "1h", "entry": 2.0}]})
+    import trade_checker
+    assert trade_checker.find_listed_setup("AAA", None, "BUY", interval="15m")["entry"] == 1.0
+    assert trade_checker.find_listed_setup("AAA", None, "BUY")["entry"] == 2.0   # newest when not said
+
+
+def test_a_running_scan_gives_way_to_the_size_on_screen(fake_scanner, monkeypatch):
+    many = {"Test": [{"symbol": f"S{i}", "name": f"S{i}", "type": "crypto"} for i in range(92)]}
+    monkeypatch.setattr(scanner, "WATCHLIST", many)
+    monkeypatch.setattr(scanner, "CORE_PRIORITY_SYMBOLS", ["S0", "S1"])
+
+    def slow(symbol, info, interval="1h", include_candles=True):
+        time.sleep(0.05)
+        return _fake_scan_asset(symbol, info, interval, include_candles)
+    monkeypatch.setattr(scanner, "scan_asset", slow)
+
+    fake_scanner.run_full_scan("1h")
+    assert fake_scanner.run_full_scan("15m")["pending"] is True
+    _wait_idle(timeout=30)
+    one_hour = fake_scanner.get_latest_scan("1h", max_age=10_000)
+    assert one_hour["total_assets_scanned"] < 92 and one_hour["scan_complete"] is False
+    assert fake_scanner.get_latest_scan("15m", max_age=10_000)["total_assets_scanned"] == 92
