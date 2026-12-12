@@ -1,5 +1,5 @@
 @echo off
-title RUTE Trade Scanner & Strategy Tester
+title RUTE Trade Scanner and Strategy Tester
 cd /d "%~dp0"
 if not exist "venv\Scripts\python.exe" (
     echo [!] Python environment not found. First-time setup:
