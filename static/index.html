@@ -352,6 +352,7 @@
 
     <!-- VIEW 1: BEST TRADE SETUPS -->
     <section id="viewSetups">
+      <div id="listsBar" class="mb-3 text-xs"></div>
       <div id="setupsContainer" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
         <!-- Rendered by JS -->
       </div>
@@ -894,6 +895,7 @@
     function renderSetups() {
       const container = document.getElementById('setupsContainer');
       const setups = scanData.top_setups || [];
+      if (window.RUTE && RUTE.insights) RUTE.insights.renderListsBar(scanData);
 
       if (setups.length === 0) {
         container.innerHTML = `
@@ -947,8 +949,16 @@
                   </div>
                   <div class="text-xs text-slate-400 mono mt-0.5">${s.symbol} &bull; $${fmtPrice(s.price)}</div>
                 </div>
-                <div class="px-3 py-1 rounded-xl font-black text-xs border tracking-wider ${actionBg}">
-                  ${s.action}
+                <div class="flex items-center gap-1.5">
+                  <button type="button" data-act="list-star" data-symbol="${s.symbol}" aria-pressed="${s.starred ? 'true' : 'false'}" aria-label="${s.starred ? 'Unstar' : 'Star'} ${s.name}" title="${s.starred ? 'Starred: shown first' : 'Star: show first'}" class="w-8 h-8 rounded-lg border border-white/10 flex items-center justify-center ${s.starred ? 'text-amber-300 bg-amber-500/10' : 'text-slate-500 hover:text-amber-300'}">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="${s.starred ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linejoin="round" d="M12 3l2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3 6.4 20.2l1.1-6.2L3 9.6l6.2-.9z"/></svg>
+                  </button>
+                  <button type="button" data-act="list-hide" data-symbol="${s.symbol}" aria-label="Hide ${s.name}" title="Hide this market" class="w-8 h-8 rounded-lg border border-white/10 flex items-center justify-center text-slate-500 hover:text-rose-300">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" d="M3 3l18 18M10.6 6.1A9.8 9.8 0 0112 6c5 0 9 6 9 6a16 16 0 01-2.6 3.2M6.2 7.6A16 16 0 003 12s4 6 9 6a9 9 0 004.2-1"/></svg>
+                  </button>
+                  <div class="px-3 py-1 rounded-xl font-black text-xs border tracking-wider ${actionBg}">
+                    ${s.action}
+                  </div>
                 </div>
               </div>
 

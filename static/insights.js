@@ -467,6 +467,48 @@
     ensurePerfCard();
   };
 
+  // =====================================================================
+  // Watchlist (star) and blacklist (hide)
+  // =====================================================================
+  let myLists = { watchlist: [], blacklist: [] };
+
+  async function changeList(list, symbol, on) {
+    try {
+      myLists = await api('/api/lists', { method: 'POST', body: { list, symbol, on } });
+      if (list === 'blacklist' && on) showToast(`${symbol} hidden. It will not be shown or traded.`);
+      if (typeof window.triggerScan === 'function') await window.triggerScan();
+    } catch (e) { showToast(e.message); }
+  }
+
+  function renderListsBar(scan) {
+    const bar = document.getElementById('listsBar');
+    if (!bar) return;
+    const hidden = myLists.blacklist;
+    const starred = myLists.watchlist;
+    if (!hidden.length && !starred.length) { bar.innerHTML = ''; return; }
+    const chip = (sym, list) => `<li class="inline-flex items-center gap-1 bg-slate-900 border border-white/10 rounded-lg pl-2">
+        <span class="mono">${esc(sym)}</span>
+        <button type="button" data-act="list-remove" data-list="${list}" data-symbol="${esc(sym)}" aria-label="${list === 'blacklist' ? 'Show' : 'Unstar'} ${esc(sym)}" class="px-2 py-1 text-slate-400 hover:text-white">&times;</button></li>`;
+    bar.innerHTML = `<details class="glass-panel rounded-2xl px-4 py-2">
+        <summary class="cursor-pointer text-slate-300">Your lists: ${starred.length} starred, ${hidden.length} hidden${scan && scan.hidden_count ? ` (${scan.hidden_count} setup${scan.hidden_count === 1 ? '' : 's'} hidden now)` : ''}</summary>
+        <div class="py-2 space-y-2">
+          ${starred.length ? `<div><span class="text-slate-500 block mb-1">Starred (shown first)</span><ul class="flex flex-wrap gap-1.5">${starred.map(s => chip(s, 'watchlist')).join('')}</ul></div>` : ''}
+          ${hidden.length ? `<div><span class="text-slate-500 block mb-1">Hidden (not shown, not traded)</span><ul class="flex flex-wrap gap-1.5">${hidden.map(s => chip(s, 'blacklist')).join('')}</ul></div>` : ''}
+        </div></details>`;
+  }
+  RUTE.insights.renderListsBar = renderListsBar;
+
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-act^="list-"]');
+    if (!b) return;
+    const sym = b.dataset.symbol;
+    if (b.dataset.act === 'list-star') changeList('watchlist', sym, b.getAttribute('aria-pressed') !== 'true');
+    else if (b.dataset.act === 'list-hide') changeList('blacklist', sym, true);
+    else if (b.dataset.act === 'list-remove') changeList(b.dataset.list, sym, false);
+  });
+
+  api('/api/lists').then(l => { myLists = l; renderListsBar(null); }).catch(() => {});
+
   // Load each panel when its tab opens.
   const origSwitch = window.switchTab;
   window.switchTab = function (tab) {

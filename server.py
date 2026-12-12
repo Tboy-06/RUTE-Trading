@@ -8,7 +8,10 @@ import os
 import socket
 import logging
 from typing import Optional
-from fastapi import FastAPI, Query, WebSocket, WebSocketDisconnect
+from fastapi import Depends, FastAPI, Query, WebSocket, WebSocketDisconnect
+
+import rute_db
+from deps import current_user
 from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
@@ -160,17 +163,19 @@ def get_connect_manifest():
 
 
 @app.get("/api/scan")
-def get_scan(interval: str = Query("1h", description="Candle interval (15m, 1h, 4h, 1d)")):
-    """Returns the ranked trade opportunities and strategy performance across all markets."""
-    if interval == "1h":
-        return get_latest_scan()
-    return run_full_scan(interval=interval)
+def get_scan(interval: str = Query("1h", description="Candle interval (15m, 1h, 4h, 1d)"),
+             user=Depends(current_user)):
+    """Ranked setups across all markets, with your hidden markets removed and starred ones first."""
+    import user_lists
+    scan = get_latest_scan() if interval == "1h" else run_full_scan(interval=interval)
+    return user_lists.personalise(scan, rute_db.get_settings(user["id"]))
 
 
 @app.get("/api/scan/force")
-def force_scan(interval: str = Query("1h")):
+def force_scan(interval: str = Query("1h"), user=Depends(current_user)):
     """Forces an instant fresh market rescan."""
-    return run_full_scan(interval=interval)
+    import user_lists
+    return user_lists.personalise(run_full_scan(interval=interval), rute_db.get_settings(user["id"]))
 
 
 @app.get("/api/asset/{symbol}")

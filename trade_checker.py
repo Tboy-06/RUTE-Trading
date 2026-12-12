@@ -97,6 +97,14 @@ def check_allowed_market(c: CheckContext):
     return _r("allowed_market", PASS, "Market type allowed", f"{c.asset_type.title()} trading is on.")
 
 
+def check_blacklist(c: CheckContext):
+    symbol = c.setup.get("symbol", "")
+    if symbol in (c.settings.get("blacklist") or []):
+        return _r("blacklist", BLOCK, "Market hidden",
+                  f"You hid {symbol}. Un-hide it in your lists to trade it.")
+    return _r("blacklist", PASS, "Market not hidden", f"{symbol} is not on your hidden list.")
+
+
 def check_broker(c: CheckContext):
     broker = c.settings.get("default_broker", "paper")
     import brokers
@@ -344,7 +352,7 @@ def check_brain(c: CheckContext):
 import protections  # noqa: E402  (feature 2: losing streak, cooldown, drawdown)
 
 CHECKS: List[Callable[[CheckContext], Optional[Dict[str, str]]]] = [
-    check_kill_switch, check_allowed_market, check_broker, check_market_open, check_daily_loss,
+    check_kill_switch, check_allowed_market, check_blacklist, check_broker, check_market_open, check_daily_loss,
     protections.check_drawdown, protections.check_loss_streak, protections.check_symbol_cooldown,
     check_max_positions,
     check_duplicate, check_stale, check_stop_side, check_stop_distance, check_target_side,

@@ -7,6 +7,7 @@ import re
 from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel
 
 import rute_db
 from deps import current_user
@@ -94,6 +95,33 @@ def chart(symbol: str, interval: str = "1h", user=Depends(current_user)):
     markers.sort(key=lambda m: m["time"])
     return {"symbol": symbol, "interval": interval, "candles": candles, "setup": setup,
             "positions": positions, "markers": markers}
+
+
+# ---------------------------------------------------------------
+# Watchlist and blacklist (feature 7)
+# ---------------------------------------------------------------
+
+class ListChange(BaseModel):
+    list: str
+    symbol: str
+    on: bool
+
+
+@router.get("/lists")
+def get_lists(user=Depends(current_user)):
+    s = rute_db.get_settings(user["id"])
+    return {"watchlist": s.get("watchlist") or [], "blacklist": s.get("blacklist") or []}
+
+
+@router.post("/lists")
+def change_list(body: ListChange, user=Depends(current_user)):
+    import user_lists
+    try:
+        lists = user_lists.toggle(rute_db.get_settings(user["id"]), body.list, body.symbol, body.on)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    rute_db.update_settings(user["id"], lists)
+    return lists
 
 
 # ---------------------------------------------------------------

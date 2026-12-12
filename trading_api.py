@@ -74,6 +74,12 @@ def clean_settings(changes: Dict[str, Any]) -> Dict[str, Any]:
             if not isinstance(v, list) or not set(v) <= _MARKETS:
                 raise HTTPException(400, "allowed_markets must be a list of market types")
             out[k] = v
+        elif k in ("watchlist", "blacklist"):
+            import user_lists
+            try:
+                out[k] = user_lists.clean_symbols(v)
+            except ValueError as e:
+                raise HTTPException(400, f"{k}: {e}")
         elif k == "telegram_chat_id":
             s = str(v).strip()
             if s and not s.lstrip("-").isdigit():

@@ -51,6 +51,8 @@ def eligible(setup: Dict[str, Any], settings: Dict[str, Any]) -> Optional[str]:
         return "score below your minimum"
     if (setup.get("type") or "").lower() not in (settings.get("allowed_markets") or []):
         return "market type turned off"
+    if setup.get("symbol") in (settings.get("blacklist") or []):
+        return "market hidden by you"
     return None
 
 

@@ -40,6 +40,8 @@ DEFAULT_SETTINGS: Dict[str, Any] = {
     "symbol_cooldown_hours": 4.0,    # no new trade on a market for this long after losing on it
     "max_drawdown_pct": 15.0,        # stop when the paper account is this far below its best level
     "brief_hour_utc": 6,             # daily Telegram brief at this UTC hour (6 = 7am Lagos); -1 = off
+    "watchlist": [],                 # starred markets, shown first
+    "blacklist": [],                 # hidden markets: not shown, not traded
 }
 
 
