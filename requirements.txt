@@ -1,0 +1,14 @@
+fastapi>=0.110
+uvicorn>=0.29
+requests>=2.31
+pandas>=2.2
+numpy>=1.26
+psutil>=5.9
+yfinance>=0.2.40
+tzdata>=2024.1
+cryptography>=42
+keyring>=25
+scikit-learn>=1.5
+joblib>=1.4
+# Optional, Windows only, for the MT5 demo connection:
+#   MetaTrader5>=5.0

@@ -1,0 +1,401 @@
+"""
+Opportunity Scanner & Trade Ranking Engine for RUTE
+Scans markets across Forex, Crypto, Commodities, and Stocks.
+
+Honest ranking (Phase 1):
+- Signals come from finished candles only.
+- Live setups use exactly the stop/target rule the backtest tested.
+- Every backtest subtracts trading costs and reports results in R.
+- A strategy needs MIN_BACKTEST_TRADES trades before it counts as "proven".
+- Setups are ranked by average R per trade (weighted by sample size), not win rate.
+- Setups in closed markets are not listed.
+"""
+
+from concurrent.futures import ThreadPoolExecutor, as_completed
+import math
+import time
+import threading
+import logging
+from typing import Dict, Any, List, Optional
+
+from market_data import WATCHLIST, get_market_candles, drop_unclosed_bar
+from market_catalog import CORE_PRIORITY_SYMBOLS
+from market_hours import is_market_open
+from strategies import ALL_STRATEGIES
+from mtf_engine import get_mtf_matrix
+from trade_journal import TradeJournal
+from rute_config import HISTORY_PERIOD, MIN_BACKTEST_TRADES, cost_pct_for
+
+logger = logging.getLogger("scanner")
+
+# Global cached scan results and thread lock
+_SCAN_LOCK = threading.Lock()
+_RUN_LOCK = threading.Lock()  # only one full scan at a time
+_LATEST_SCAN: Dict[str, Any] = {
+    "timestamp": 0,
+    "top_setups": [],
+    "market_summary": {},
+    "all_results": []
+}
+
+BACKTEST_KEYS = ("win_rate", "loss_rate", "profit_factor", "total_trades", "max_drawdown_pct",
+                 "avg_r", "total_r", "max_drawdown_r", "proven")
+
+
+def edge_score(avg_r: float, total_trades: int, confluence_score: int = 0) -> float:
+    """
+    Ranking score. Average R per trade, shrunk towards zero when the sample is small
+    (full weight from 50 trades), plus a small bonus when strategies agree.
+    """
+    weight = min(1.0, math.sqrt(max(total_trades, 0) / 50.0))
+    return round(avg_r * 100.0 * weight + confluence_score * 0.1, 1)
+
+
+def _empty_result(symbol: str, asset_info: Dict[str, Any], df, status: str) -> Dict[str, Any]:
+    return {
+        "symbol": symbol,
+        "name": asset_info.get("name", symbol),
+        "type": asset_info.get("type", "unknown"),
+        "status": status,
+        "current_price": float(df["close"].iloc[-1]) if len(df) > 0 else 0.0,
+        "change_pct": 0.0,
+        "confluence": "NEUTRAL",
+        "confluence_score": 0,
+        "buy_votes": 0,
+        "sell_votes": 0,
+        "avg_win_rate": 0.0,
+        "best_setup": None,
+        "strategies": [],
+        "candles": [],
+        "mtf": None,
+        "market_open": is_market_open(asset_info.get("type", "unknown")),
+    }
+
+
+def _rebase_setup(setup: Dict[str, Any], live_price: float) -> Dict[str, Any]:
+    """Moves a setup built on the last finished candle to the live price, keeping the same distances."""
+    if not live_price or live_price <= 0:
+        return setup
+    shift = live_price - setup["entry"]
+    out = dict(setup)
+    out["signal_price"] = setup["entry"]
+    for k in ("entry", "sl", "tp1", "tp2"):
+        out[k] = round(setup[k] + shift, 6)
+    return out
+
+
+def scan_asset(symbol: str, asset_info: Dict[str, Any], interval: str = "1h", include_candles: bool = True) -> Dict[str, Any]:
+    """Runs all strategies on a single asset and calculates confluence & backtest statistics."""
+    period = HISTORY_PERIOD.get(interval, "6mo")
+    df_full = get_market_candles(symbol, interval=interval, period=period)
+    df = drop_unclosed_bar(df_full, interval)
+    if len(df) < 30:
+        return _empty_result(symbol, asset_info, df_full, "insufficient_data")
+
+    asset_type = asset_info.get("type", "unknown")
+    cost_pct = cost_pct_for(asset_type)
+    live_price = float(df_full["close"].iloc[-1])
+    prev_price = float(df["close"].iloc[-2]) if len(df) >= 2 else live_price
+    change_pct = round(((live_price - prev_price) / prev_price) * 100, 2) if prev_price else 0.0
+
+    strategy_results = []
+    buy_votes = 0
+    sell_votes = 0
+    total_strategies = 0
+    win_rates = []
+
+    for Strat in ALL_STRATEGIES:
+        res = Strat.run(df, cost_pct=cost_pct)
+        if "backtest" not in res:
+            continue
+        strategy_results.append(res)
+        total_strategies += 1
+        sig = res.get("signal", "NEUTRAL")
+        if sig == "BUY":
+            buy_votes += 1
+        elif sig == "SELL":
+            sell_votes += 1
+        if sig in ("BUY", "SELL") and res["backtest"].get("proven"):
+            win_rates.append(res["backtest"].get("win_rate", 0.0))
+
+    confluence = "NEUTRAL"
+    consensus_score = 0
+    if total_strategies:
+        if buy_votes > sell_votes:
+            confluence = "BUY"
+            consensus_score = int((buy_votes / total_strategies) * 100)
+        elif sell_votes > buy_votes:
+            confluence = "SELL"
+            consensus_score = int((sell_votes / total_strategies) * 100)
+
+    # Best setup in the agreed direction: proven strategies first, then highest average R.
+    best_setup = None
+    candidates = [r for r in strategy_results if r.get("setup") and r["setup"]["action"] == confluence]
+    if candidates:
+        best = max(candidates, key=lambda r: (bool(r["backtest"].get("proven")), r["backtest"].get("avg_r", 0.0)))
+        bt = best["backtest"]
+        best_setup = {
+            **_rebase_setup(best["setup"], live_price),
+            "strategy_name": best["name"],
+            "strategy_id": best["strategy_id"],
+            **{k: bt.get(k) for k in BACKTEST_KEYS},
+        }
+
+    avg_win_rate = round(float(sum(win_rates) / len(win_rates)), 1) if win_rates else 0.0
+
+    recent_candles = []
+    if include_candles and len(df_full) > 0:
+        for _, row in df_full.tail(50).iterrows():
+            recent_candles.append({
+                "time": str(row["timestamp"])[:16],
+                "open": round(float(row["open"]), 5),
+                "high": round(float(row["high"]), 5),
+                "low": round(float(row["low"]), 5),
+                "close": round(float(row["close"]), 5)
+            })
+
+    mtf_data = None
+    if include_candles:
+        try:
+            mtf_data = get_mtf_matrix(symbol)
+        except Exception as e:
+            logger.warning(f"MTF calculation fallback for {symbol}: {e}")
+
+    return {
+        "symbol": symbol,
+        "name": asset_info.get("name", symbol),
+        "type": asset_type,
+        "interval": interval,
+        "history_bars": int(len(df)),
+        "cost_pct": cost_pct,
+        "current_price": live_price,
+        "change_pct": change_pct,
+        "confluence": confluence,
+        "confluence_score": consensus_score,
+        "buy_votes": buy_votes,
+        "sell_votes": sell_votes,
+        "avg_win_rate": avg_win_rate,
+        "best_setup": best_setup,
+        "strategies": strategy_results,
+        "candles": recent_candles,
+        "mtf": mtf_data,
+        "market_open": is_market_open(asset_type),
+        "min_backtest_trades": MIN_BACKTEST_TRADES,
+    }
+
+
+def build_top_setup(res: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    """Turns a scan result into a list entry, or None if it should not be listed."""
+    setup = res.get("best_setup")
+    if not setup or res.get("confluence") not in ("BUY", "SELL"):
+        return None
+    if not res.get("market_open", True):
+        return None
+    n = int(setup.get("total_trades") or 0)
+    avg_r = float(setup.get("avg_r") or 0.0)
+    proven = bool(setup.get("proven"))
+    return {
+        "symbol": res["symbol"],
+        "name": res["name"],
+        "type": res["type"],
+        "interval": res.get("interval", "1h"),
+        "price": res["current_price"],
+        "action": res["confluence"],
+        "entry": setup["entry"],
+        "sl": setup["sl"],
+        "tp1": setup["tp1"],
+        "tp2": setup["tp2"],
+        "rr": setup.get("rr", 1.5),
+        "risk": setup.get("risk"),
+        "signal_price": setup.get("signal_price", setup["entry"]),
+        "bars_since_signal": setup.get("bars_since_signal"),
+        "strategy": setup["strategy_name"],
+        "strategy_id": setup["strategy_id"],
+        "win_rate": setup.get("win_rate", 0.0),
+        "loss_rate": setup.get("loss_rate", 0.0),
+        "profit_factor": setup.get("profit_factor", 0.0),
+        "total_trades": n,
+        "max_drawdown_pct": setup.get("max_drawdown_pct", 0.0),
+        "max_drawdown_r": setup.get("max_drawdown_r", 0.0),
+        "avg_r": avg_r,
+        "total_r": setup.get("total_r", 0.0),
+        "proven": proven,
+        "edge": "POSITIVE" if (proven and avg_r > 0) else ("NEGATIVE" if proven else "UNPROVEN"),
+        "confluence_score": res["confluence_score"],
+        "cost_pct": res.get("cost_pct", 0.0),
+        "market_open": True,
+        "opportunity_score": edge_score(avg_r, n, res["confluence_score"]) if proven else None,
+        "generated_at": int(time.time()),
+    }
+
+
+def _sort_key(s: Dict[str, Any]):
+    # Proven setups first (best average R first), then unproven ones.
+    return (1 if s["proven"] else 0, s["opportunity_score"] if s["opportunity_score"] is not None else -1e9)
+
+
+def _journal_context() -> Dict[str, Any]:
+    ctx: Dict[str, Any] = {}
+    try:
+        from rute_news_lens import RuteNewsLens
+        regime = RuteNewsLens.evaluate_market_regime() or {}
+        ctx["vix"] = regime.get("vix")
+    except Exception:
+        ctx["vix"] = None
+    return ctx
+
+
+def _journal_round(all_results: List[Dict[str, Any]], setups: List[Dict[str, Any]], ctx: Dict[str, Any]) -> None:
+    try:
+        price_map = {r["symbol"]: r["current_price"] for r in all_results if r.get("current_price")}
+        TradeJournal.update_prices(price_map)
+        for s in setups:
+            mtf = s.get("mtf") or {}
+            TradeJournal.log_setup(s, context={**ctx, "mtf_score": mtf.get("confluence_score")})
+    except Exception as e:
+        logger.error(f"Error updating trade journal: {e}")
+
+
+def run_full_scan(interval: str = "1h") -> Dict[str, Any]:
+    """
+    Tiered Market Scanner:
+    1. Scans core priority assets immediately for a fast first response.
+    2. Scans the rest of the catalog in a background thread pool.
+    Only one full scan runs at a time; a second request returns the latest results.
+    """
+    if not _RUN_LOCK.acquire(blocking=False):
+        # A scan is already running. If nothing has been published yet (first start),
+        # wait for its first results instead of returning an empty list.
+        deadline = time.time() + 120
+        while time.time() < deadline:
+            with _SCAN_LOCK:
+                if _LATEST_SCAN.get("timestamp"):
+                    return dict(_LATEST_SCAN)
+            time.sleep(0.5)
+        with _SCAN_LOCK:
+            return dict(_LATEST_SCAN)
+
+    start_time = time.time()
+    all_results: List[Dict[str, Any]] = []
+    top_setups: List[Dict[str, Any]] = []
+    results_lock = threading.Lock()
+
+    all_assets = [asset for assets in WATCHLIST.values() for asset in assets]
+    core_assets = [a for a in all_assets if a["symbol"] in CORE_PRIORITY_SYMBOLS]
+    extended_assets = [a for a in all_assets if a["symbol"] not in CORE_PRIORITY_SYMBOLS]
+    ctx = _journal_context()
+
+    def _worker(asset):
+        try:
+            return scan_asset(asset["symbol"], asset, interval=interval, include_candles=False)
+        except Exception as e:
+            logger.error(f"Error scanning {asset.get('symbol')}: {e}")
+            return None
+
+    def _process_result(res):
+        if not res or res.get("status") == "insufficient_data":
+            return
+        with results_lock:
+            all_results.append(res)
+            entry = build_top_setup(res)
+            if entry:
+                top_setups.append(entry)
+
+    def _attach_mtf(items):
+        for s in items:
+            if s.get("mtf") is None:
+                try:
+                    s["mtf"] = get_mtf_matrix(s["symbol"])
+                except Exception:
+                    s["mtf"] = None
+
+    def _publish(final: bool = False):
+        global _LATEST_SCAN
+        with results_lock:
+            top_setups.sort(key=_sort_key, reverse=True)
+            snapshot_top = list(top_setups)
+            snapshot_all = list(all_results)
+        with _SCAN_LOCK:
+            _LATEST_SCAN = {
+                "timestamp": int(time.time()),
+                "interval": interval,
+                "scan_duration_sec": round(time.time() - start_time, 2),
+                "total_assets_scanned": len(snapshot_all),
+                "total_catalog_size": len(all_assets),
+                "top_setups_count": len(snapshot_top),
+                "proven_setups_count": sum(1 for s in snapshot_top if s["proven"]),
+                "min_backtest_trades": MIN_BACKTEST_TRADES,
+                "scan_complete": final,
+                "top_setups": snapshot_top,
+                "all_results": snapshot_all,
+            }
+
+    try:
+        with ThreadPoolExecutor(max_workers=12) as executor:
+            futures = [executor.submit(_worker, asset) for asset in core_assets]
+            for f in as_completed(futures):
+                _process_result(f.result())
+
+        top_setups.sort(key=_sort_key, reverse=True)
+        _attach_mtf(top_setups[:5])
+        _publish(final=not extended_assets)
+        _journal_round(all_results, top_setups, ctx)
+    except Exception:
+        _RUN_LOCK.release()
+        raise
+
+    def _bg_extended_worker():
+        try:
+            chunk_size = 15
+            for i in range(0, len(extended_assets), chunk_size):
+                chunk = extended_assets[i:i + chunk_size]
+                with ThreadPoolExecutor(max_workers=8) as ex:
+                    futs = [ex.submit(_worker, a) for a in chunk]
+                    for f in as_completed(futs):
+                        _process_result(f.result())
+                with results_lock:
+                    top_setups.sort(key=_sort_key, reverse=True)
+                    first_five = top_setups[:5]
+                _attach_mtf(first_five)
+                _publish(final=False)
+                time.sleep(0.15)  # politeness delay to avoid rate limits
+            _publish(final=True)
+            _journal_round(all_results, top_setups, ctx)
+        finally:
+            _RUN_LOCK.release()
+
+    threading.Thread(target=_bg_extended_worker, daemon=True).start()
+
+    with _SCAN_LOCK:
+        return dict(_LATEST_SCAN)
+
+
+_IS_SCANNING = False
+
+
+def get_latest_scan() -> Dict[str, Any]:
+    """
+    Fast non-blocking scan provider.
+    Returns the cached scan immediately; refreshes in the background when older than 60s.
+    """
+    global _LATEST_SCAN, _IS_SCANNING
+    now = time.time()
+    with _SCAN_LOCK:
+        has_data = bool(_LATEST_SCAN.get("all_results"))
+        is_stale = (now - _LATEST_SCAN.get("timestamp", 0)) > 60
+
+    if has_data:
+        if is_stale and not _IS_SCANNING:
+            _IS_SCANNING = True
+
+            def _bg_scan():
+                global _IS_SCANNING
+                try:
+                    run_full_scan()
+                finally:
+                    _IS_SCANNING = False
+            threading.Thread(target=_bg_scan, daemon=True).start()
+        with _SCAN_LOCK:
+            return dict(_LATEST_SCAN)
+
+    return run_full_scan()

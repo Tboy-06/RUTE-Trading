@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RUTE - Log in</title>
+  <script src="/auth.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+           background: #050811; color: #e2e8f0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; padding: 16px; }
+    .card { width: 100%; max-width: 380px; background: #0a0f1d; border: 1px solid rgba(255,255,255,.08);
+            border-radius: 20px; padding: 28px; }
+    h1 { margin: 0 0 4px; font-size: 22px; letter-spacing: .5px; }
+    h1 span { color: #22d3ee; }
+    p.sub { margin: 0 0 20px; color: #94a3b8; font-size: 13px; line-height: 1.5; }
+    label { display: block; font-size: 12px; color: #94a3b8; margin: 12px 0 6px; }
+    input { width: 100%; padding: 11px 12px; border-radius: 10px; border: 1px solid rgba(255,255,255,.12);
+            background: #050811; color: #fff; font-size: 14px; }
+    input:focus { outline: 2px solid #22d3ee; outline-offset: 1px; }
+    button { width: 100%; margin-top: 18px; padding: 12px; border: 0; border-radius: 12px; font-weight: 800;
+             font-size: 14px; color: #050811; background: linear-gradient(90deg, #22d3ee, #34d399); cursor: pointer; }
+    button:disabled { opacity: .6; cursor: default; }
+    .err { color: #fb7185; font-size: 13px; min-height: 18px; margin-top: 12px; }
+    .switch { margin-top: 14px; font-size: 12px; color: #94a3b8; text-align: center; }
+    .switch .link { width: auto; margin: 0; padding: 0; background: none; color: #22d3ee; font-weight: 600;
+                    font-size: 12px; text-decoration: underline; }
+    label.show { display: flex; align-items: center; gap: 6px; margin-top: 8px; }
+    label.show input { width: auto; }
+    .note { font-size: 11px; color: #64748b; margin-top: 16px; line-height: 1.5; }
+  </style>
+</head>
+<body>
+  <form class="card" id="form" method="post" action="/login.html" autocomplete="on">
+    <h1>RUTE <span>Scanner</span></h1>
+    <p class="sub" id="sub">Log in to continue.</p>
+    <label for="username">Username</label>
+    <input id="username" name="username" autocomplete="username" required minlength="3" maxlength="32"
+           spellcheck="false" autocapitalize="none" autocorrect="off">
+    <label for="password">Password</label>
+    <input id="password" name="password" type="password" autocomplete="current-password" required>
+    <label class="show"><input type="checkbox" id="showPw"> Show password</label>
+    <div id="confirmWrap" hidden>
+      <label for="confirm">Type the password again</label>
+      <input id="confirm" type="password" autocomplete="new-password">
+    </div>
+    <button type="submit" id="submit">Log in</button>
+    <div class="err" id="err" role="alert"></div>
+    <div class="switch" id="switch" hidden><button type="button" class="link" id="switchLink">Create an account</button></div>
+    <p class="note" id="pwHint">Forgot your password? Ask the admin of this RUTE to set a new one.</p>
+    <p class="note">Paper trading only. Nothing here is financial advice.</p>
+  </form>
+
+  <script>
+    let mode = 'login';
+    const $ = (id) => document.getElementById(id);
+
+    function setMode(m, status) {
+      mode = m;
+      const pw = $('password');
+      $('confirmWrap').hidden = m === 'login';
+      $('confirm').required = m !== 'login';
+      pw.autocomplete = m === 'login' ? 'current-password' : 'new-password';
+      if (m === 'setup') {
+        $('sub').textContent = 'First run: create the admin account for this laptop. Use at least 10 characters.';
+        $('submit').textContent = 'Create admin account';
+        $('switch').hidden = true;
+        $('pwHint').hidden = true;
+      } else if (m === 'signup') {
+        $('sub').textContent = 'Create your account. Each account gets its own $10,000 paper balance.';
+        $('submit').textContent = 'Create account';
+        $('switch').hidden = false;
+        $('switchLink').textContent = 'I already have an account';
+      } else {
+        $('sub').textContent = 'Log in to continue.';
+        $('submit').textContent = 'Log in';
+        $('switch').hidden = !(status && status.allow_signup);
+        $('switchLink').textContent = 'Create an account';
+      }
+    }
+
+    async function init() {
+      const st = await window.RUTE_AUTH.me();
+      if (st && st.logged_in) { location.href = '/'; return; }
+      if (st && st.needs_setup) {
+        if (!st.setup_allowed_here) {
+          $('sub').textContent = 'RUTE is not set up yet. Open it on the laptop that runs it to create the admin account.';
+          $('form').querySelectorAll('input,button').forEach(el => el.disabled = true);
+          return;
+        }
+        setMode('setup');
+      } else {
+        setMode('login', st);
+      }
+      $('switchLink').onclick = () => setMode(mode === 'signup' ? 'login' : 'signup', st);
+    }
+
+    $('showPw').addEventListener('change', (e) => {
+      const t = e.target.checked ? 'text' : 'password';
+      $('password').type = t;
+      $('confirm').type = t;
+    });
+
+    $('form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      $('err').textContent = '';
+      if (mode !== 'login' && $('password').value !== $('confirm').value) {
+        $('err').textContent = 'The two passwords do not match.';
+        return;
+      }
+      $('submit').disabled = true;
+      try {
+        const res = await fetch(`/api/auth/${mode}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username: $('username').value.trim(), password: $('password').value }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(typeof data.detail === 'string' ? data.detail : 'Something went wrong.');
+        location.href = '/';
+      } catch (err) {
+        $('err').textContent = err.message;
+      } finally {
+        $('submit').disabled = false;
+      }
+    });
+
+    init();
+  </script>
+</body>
+</html>

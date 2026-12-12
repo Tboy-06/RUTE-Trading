@@ -1,0 +1,133 @@
+"""Phase 4: logins, sessions, rate limiting, protected API."""
+
+import uuid
+
+import pytest
+from fastapi.testclient import TestClient
+
+import auth
+import auth_api
+import rute_db
+
+H = {"X-RUTE": "1"}
+PW = "correct-horse-battery"
+
+
+@pytest.fixture(scope="module")
+def client():
+    import server
+    auth_api.LOOPBACK.add("testclient")   # TestClient's address counts as "on the laptop"
+    c = TestClient(server.app)            # no "with": the startup scan does not run
+    return c
+
+
+def fresh_name():
+    return "t" + uuid.uuid4().hex[:10]
+
+
+def test_hash_and_verify():
+    h = auth.hash_password(PW)
+    assert h.startswith("scrypt$") and PW not in h
+    assert auth.verify_password(PW, h)
+    assert not auth.verify_password("wrong-password", h)
+    assert auth.hash_password(PW) != h          # random salt
+
+
+def test_password_rules():
+    assert auth.password_problem("short")
+    assert auth.password_problem("alice-is-great-1", "alice")
+    assert auth.password_problem(PW) is None
+    assert auth.username_problem("a b")
+    assert auth.username_problem("ok_name") is None
+
+
+def test_session_token_is_hashed():
+    uid = rute_db.create_user(fresh_name(), auth.hash_password(PW))
+    token = auth.create_session(uid)
+    assert auth.user_for_token(token)["id"] == uid
+    conn = rute_db.connect()
+    stored = [r[0] for r in conn.execute("SELECT token_hash FROM sessions").fetchall()]
+    conn.close()
+    assert token not in stored
+    auth.delete_session(token)
+    assert auth.user_for_token(token) is None
+
+
+def test_lockout_after_failed_logins():
+    name = fresh_name()
+    rute_db.create_user(name, auth.hash_password(PW))
+    for _ in range(auth.MAX_FAILS):
+        assert not auth.login(name, "wrong-password", "10.0.0.9")["ok"]
+    r = auth.login(name, PW, "10.0.0.9")          # right password, but locked
+    assert r["status"] == 429
+
+
+def test_api_needs_login(client):
+    client.cookies.clear()
+    assert client.get("/api/scan").status_code == 401
+    assert client.get("/api/paper/account").status_code == 401
+    r = client.get("/", follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"] == "/login.html"
+    assert client.get("/login.html").status_code == 200
+
+
+def test_post_needs_header(client):
+    r = client.post("/api/auth/login", json={"username": "x", "password": "y"})
+    assert r.status_code == 403
+
+
+def test_setup_login_flow(client):
+    client.cookies.clear()
+    st = client.get("/api/auth/status").json()
+    if st["needs_setup"]:
+        r = client.post("/api/auth/setup", json={"username": "admin1", "password": PW}, headers=H)
+        assert r.status_code == 200, r.text
+        assert r.json()["user"]["is_admin"]
+    # A second setup is refused
+    assert client.post("/api/auth/setup", json={"username": "admin2", "password": PW}, headers=H).status_code == 409
+
+    client.cookies.clear()
+    bad = client.post("/api/auth/login", json={"username": "admin1", "password": "nope-nope-nope"}, headers=H)
+    assert bad.status_code == 401
+    ok = client.post("/api/auth/login", json={"username": "admin1", "password": PW}, headers=H)
+    assert ok.status_code == 200
+    assert auth.SESSION_COOKIE in ok.headers.get("set-cookie", "")
+    assert "httponly" in ok.headers["set-cookie"].lower()
+    assert client.get("/api/paper/account").status_code == 200
+    assert client.get("/api/auth/users").status_code == 200
+
+
+def test_users_are_separate_and_not_admin(client):
+    client.cookies.clear()
+    client.post("/api/auth/login", json={"username": "admin1", "password": PW}, headers=H)
+    name = fresh_name()
+    r = client.post("/api/auth/users", json={"username": name, "password": PW}, headers=H)
+    assert r.status_code == 200, r.text
+
+    client.cookies.clear()
+    client.post("/api/auth/login", json={"username": name, "password": PW}, headers=H)
+    assert client.get("/api/paper/account").json()["balance"] == 10_000
+    assert client.get("/api/auth/users").status_code == 403         # not admin
+    assert client.post("/api/tunnel/start", headers=H).status_code == 403
+    assert client.post("/api/journal/log", json={}, headers=H).status_code == 403
+
+    # Closing someone else's position is refused
+    import paper_engine as pe
+    admin = rute_db.get_user_by_name("admin1")
+    pos = pe.open_position(admin["id"], {"symbol": "BTC-USD", "type": "crypto", "action": "BUY", "entry": 100,
+                                         "sl": 95, "tp1": 110, "cost_pct": 0}, 100.0, 1.0, price_fn=lambda s: 0.0)
+    assert client.post(f"/api/paper/positions/{pos['id']}/close", headers=H).status_code == 404
+
+
+def test_signup_closed_by_default(client):
+    client.cookies.clear()
+    r = client.post("/api/auth/signup", json={"username": fresh_name(), "password": PW}, headers=H)
+    assert r.status_code == 403
+
+
+def test_logout(client):
+    client.cookies.clear()
+    client.post("/api/auth/login", json={"username": "admin1", "password": PW}, headers=H)
+    assert client.get("/api/auth/me").status_code == 200
+    client.post("/api/auth/logout", headers=H)
+    assert client.get("/api/auth/me").status_code == 401
