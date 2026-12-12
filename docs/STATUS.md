@@ -24,9 +24,11 @@ history and is no longer updated.
 | Performance | Win rate, average R, profit factor, worst drop, balance curve, results by strategy and market type, Naira view, CSV export |
 | Your lists | Star markets to show them first, hide markets so they are never shown or traded |
 | Data checks | NYSE holidays and early closes, forex closed on 25 Dec and 1 Jan; bad price data is skipped and doubtful data gets a warning |
+| Live chart | Candle sizes 1m, 5m, 15m, 30m, 1h, 2h, 4h and 1D like TradingView; the last candle updates every 5 seconds with a countdown to its close; times in your time zone; the market's numbers are checked again after every scan |
+| Trade picks | Every setup is graded best pick, riskier option or not recommended, with the reasons it could work and what can go wrong; a Guide page explains how to practise a trade |
 | Interface | Redesigned: sidebar with Setups, Markets, Analysis, Strategy lab, Paper trading, Journal and Settings; bottom tab bar on phones; one stylesheet, no Tailwind; the phone link and QR code live in Settings |
 
-179 automated tests, all offline. The trade checker now runs 24 checks.
+207 automated tests, all offline. The trade checker now runs 24 checks.
 
 Phase 6 (forward-testing) is not code: it is the journal collecting real results while RUTE runs.
 It needs at least 4 weeks of running time, and the brain needs 300 closed setups.

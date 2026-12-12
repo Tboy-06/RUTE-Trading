@@ -37,6 +37,7 @@
     <symbol id="i-more" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></symbol>
     <symbol id="i-chart" viewBox="0 0 24 24"><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="m19 9-5 5-4-4-3 3"/></symbol>
     <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></symbol>
+    <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></symbol>
     <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
     <symbol id="i-alert" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></symbol>
     <symbol id="i-ban" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/></symbol>
@@ -59,6 +60,7 @@
           <a class="nav-item" href="#paper" data-nav="paper"><svg class="icon" aria-hidden="true"><use href="#i-wallet"/></svg>Paper trading</a>
           <a class="nav-item" href="#journal" data-nav="journal"><svg class="icon" aria-hidden="true"><use href="#i-book"/></svg>Journal</a>
           <a class="nav-item" href="#settings" data-nav="settings"><svg class="icon" aria-hidden="true"><use href="#i-sliders"/></svg>Settings</a>
+          <a class="nav-item" href="#guide" data-nav="guide"><svg class="icon" aria-hidden="true"><use href="#i-help"/></svg>Guide</a>
         </div>
       </nav>
       <div class="sidebar-foot">
@@ -99,11 +101,11 @@
           <div class="page-head">
             <div>
               <h1 id="h-setups">Setups</h1>
-              <p>Ranked by average result per trade after costs. A strategy counts as proven after <span id="minTrades">20</span> backtest trades. Closed markets are left out.</p>
+              <p>Best picks first, then riskier options. Each card says why, and what can go wrong. A strategy counts as proven after <span id="minTrades">20</span> backtest trades; closed markets are left out. <a class="link-btn" href="#guide">How to practise a trade</a></p>
             </div>
           </div>
           <div class="stats">
-            <div class="stat stat-key"><div class="stat-label">Setups now</div><div class="stat-value" id="kpiSetups">--</div><div class="stat-note" id="kpiSetupsNote">First scan running</div></div>
+            <div class="stat stat-key"><div class="stat-label">Best picks now</div><div class="stat-value" id="kpiSetups">--</div><div class="stat-note" id="kpiSetupsNote">First scan running</div></div>
             <div class="stat"><div class="stat-label">Markets scanned</div><div class="stat-value" id="kpiScanned">--</div><div class="stat-note" id="kpiScannedNote">Forex, crypto and stocks</div></div>
             <div class="stat"><div class="stat-label">VIX</div><div class="stat-value" id="kpiVix">--</div><div class="stat-note" id="kpiVixNote">Stock market volatility</div></div>
           </div>
@@ -182,18 +184,31 @@
           </div>
           <div class="row" id="quickAssetChips" role="group" aria-label="Markets from the last scan" style="flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px"></div>
           <section class="card" aria-labelledby="chartTitle">
-            <div class="card-head">
-              <h2 id="chartTitle">Price chart</h2>
-              <p class="t3 small">Dashed lines: the listed setup. Solid lines: your open trade. Markers: your past entries and exits.</p>
+            <div class="card-head" style="align-items: flex-start">
+              <div>
+                <h2 id="chartTitle">Price chart</h2>
+                <p class="small" id="chartLive"><span class="t3">Connecting</span></p>
+              </div>
+              <div class="seg seg-sm" id="chartTfs" role="group" aria-label="Candle size">
+                <button type="button" data-tf="1m" title="1 minute candles">1m</button>
+                <button type="button" data-tf="5m" title="5 minute candles">5m</button>
+                <button type="button" data-tf="15m" title="15 minute candles">15m</button>
+                <button type="button" data-tf="30m" title="30 minute candles">30m</button>
+                <button type="button" data-tf="1h" title="1 hour candles">1h</button>
+                <button type="button" data-tf="2h" title="2 hour candles">2h</button>
+                <button type="button" data-tf="4h" title="4 hour candles">4h</button>
+                <button type="button" data-tf="1d" title="Daily candles">1D</button>
+              </div>
             </div>
             <div id="analysisChart" class="chart-box" role="img" aria-label="Price chart"></div>
+            <p class="t3 small" style="margin-top: 12px">Dashed lines: the listed setup. Solid lines: your open trade. Markers: your past entries and exits.</p>
           </section>
           <section class="card" aria-labelledby="tfTitle" id="tfCard" hidden>
             <div class="card-head"><h2 id="tfTitle">Timeframes</h2><span class="body-s t2" id="tfGrade"></span></div>
             <div class="tf-grid" id="tfGrid"></div>
           </section>
           <section class="card table-card" aria-labelledby="stratTitle">
-            <div class="card-head"><h2 id="stratTitle">Strategies on this market</h2><p>Backtest after costs. Signal now is what each strategy says on the latest candle.</p></div>
+            <div class="card-head"><h2 id="stratTitle">Strategies on this market</h2><p>Backtest after costs on <span id="anTf">1 hour</span> candles, checked again after every scan. Signal now is what each strategy says on the latest finished candle. <span class="t3" id="anUpdated"></span></p></div>
             <div class="table-wrap" tabindex="0" role="region" aria-labelledby="stratTitle" style="margin-top: 8px">
               <table class="table stackable">
                 <thead><tr><th scope="col">Strategy</th><th scope="col">Signal now</th><th scope="col" class="num">Avg result</th><th scope="col" class="num">Win rate</th><th scope="col" class="num">Profit factor</th><th scope="col" class="num">Trades</th><th scope="col" class="num">Last 3 trades</th></tr></thead>
@@ -254,6 +269,72 @@
                 <tbody id="journalTableBody"><tr><td colspan="9" class="empty">Loading</td></tr></tbody>
               </table>
             </div>
+          </div>
+        </section>
+
+        <!-- Guide -->
+        <section class="view" id="view-guide" aria-labelledby="h-guide" hidden>
+          <div class="page-head">
+            <div>
+              <h1 id="h-guide">Guide</h1>
+              <p>How to pick a setup, practise it with paper money and read the results. Everything here is practice: no real money moves.</p>
+            </div>
+          </div>
+          <div class="guide">
+            <section class="card">
+              <h2>1. Which setup to practise</h2>
+              <p>Every minute RUTE scans about 270 markets. When a strategy gives a buy or sell signal, the market is listed with that strategy's backtest: how it did on past candles of that market, after trading costs. Each card then gets one of three grades.</p>
+              <dl class="guide-grades">
+                <div><dt class="up"><span class="dot"></span>Best pick</dt><dd>Made money after costs over at least 20 past trades, by a margin that is not tiny (+0.10R a trade or more). Its wins add up to at least 1.2 times its losses, the price data is clean, and the 15 min, 1 hour and daily trends do not point against it. Practise these first.</dd></div>
+                <div><dt class="warn"><span class="dot"></span>Riskier option</dt><dd>Made money in the backtest but misses one of those checks: a thin edge, wins that only just cover losses, mixed or opposing trends, or doubtful data. The card says which.</dd></div>
+                <div><dt class="t2"><span class="dot"></span>Not recommended</dt><dd>Fewer than 20 past trades, or it lost money after costs. Kept in a folded list so you can study them. The trade checker warns you if you try one.</dd></div>
+              </dl>
+              <p>Under each card, the green ticks say why it could work and the amber marks say what can go wrong. Even a best pick loses often: a strategy that wins 45% of the time still has losing streaks. The grade shows where the odds have been better, not what the next trade will do.</p>
+            </section>
+
+            <section class="card">
+              <h2>2. Read a card</h2>
+              <dl class="kv guide-kv">
+                <div><dt>R</dt><dd>One R is what you lose if the stop is hit. A +2R win makes twice that.</dd></div>
+                <div><dt>The bar</dt><dd>The red part is the distance to the stop (1R); the green parts are the first and second targets on the same scale.</dd></div>
+                <div><dt>Avg result</dt><dd>Average R per past trade after costs. Above zero means it made money overall.</dd></div>
+                <div><dt>Win rate</dt><dd>Share of past trades that reached the target before the stop.</dd></div>
+                <div><dt>Profit factor</dt><dd>All wins divided by all losses. 1.0 breaks even; 1.5 means the wins were half as big again as the losses.</dd></div>
+              </dl>
+            </section>
+
+            <section class="card">
+              <h2>3. Take a practice trade</h2>
+              <ol class="steps">
+                <li>Pick a card, ideally a best pick. Press <b>Chart</b> to see the price with the setup's entry, stop and target lines.</li>
+                <li>Press <b>Practice trade</b>. RUTE runs 24 checks with the live price: is the price still near the entry, is the market open, is big news due, do you already hold something similar, have you reached your daily loss limit.</li>
+                <li>Read the result. A blocking problem stops the trade. Warnings let you go on once you tick that you read them.</li>
+                <li>Press <b>Place paper trade</b>. The size is worked out for you, so that hitting the stop costs your risk per trade: 1% of your balance unless you change it in Settings.</li>
+                <li>RUTE watches the trade while this laptop runs it. It closes the trade at the stop or the target, and moves the stop to your entry once the trade is 1R in profit, so a winner cannot turn into a full loss.</li>
+                <li>Follow open trades, your balance curve and every closed trade on <a class="link-btn" href="#paper">Paper trading</a>.</li>
+              </ol>
+            </section>
+
+            <section class="card">
+              <h2>4. Copy a setup</h2>
+              <p>The copy button on a card copies the setup as plain text: the market, buy or sell, entry, stop, target, its grade and the reasons. Paste it into your notes or a chat, or type the levels into a broker's demo account to practise there. RUTE never places real-money trades.</p>
+            </section>
+
+            <section class="card">
+              <h2>5. The chart</h2>
+              <p>On Analysis, the buttons above the chart change the candle size from 1 minute to daily, like TradingView. The chart updates every 5 seconds and counts down to the close of the current candle. Crypto trades all week. Stocks and forex stop at the weekend and outside market hours, so their charts sit still until the market opens. Stock prices come from Yahoo and can run a few minutes behind.</p>
+              <p>The candle size above the chart only changes the chart. The menu at the top of the page sets the candles the scan and the backtests use: 15 min, 1 hour, 4 hour or daily.</p>
+            </section>
+
+            <section class="card">
+              <h2>6. Habits that help</h2>
+              <ul class="steps">
+                <li>Risk 1% a trade or less. A run of 10 losses then costs about 10%, not half the account.</li>
+                <li>Wait for best picks. No trade is better than a bad one.</li>
+                <li>Judge a strategy after 30 or more practice trades, not after 3. The Journal shows how listed setups did afterwards.</li>
+                <li>Only think about real money after months of practice that made money, and after reading the legal note in the project docs.</li>
+              </ul>
+            </section>
           </div>
         </section>
 
@@ -326,6 +407,7 @@
       <a class="nav-item" href="#lab" data-nav="lab"><svg class="icon" aria-hidden="true"><use href="#i-flask"/></svg>Strategy lab</a>
       <a class="nav-item" href="#journal" data-nav="journal"><svg class="icon" aria-hidden="true"><use href="#i-book"/></svg>Journal</a>
       <a class="nav-item" href="#settings" data-nav="settings"><svg class="icon" aria-hidden="true"><use href="#i-sliders"/></svg>Settings</a>
+      <a class="nav-item" href="#guide" data-nav="guide"><svg class="icon" aria-hidden="true"><use href="#i-help"/></svg>Guide</a>
       <button type="button" class="nav-item" data-act="logout"><svg class="icon" aria-hidden="true"><use href="#i-logout"/></svg>Log out</button>
     </nav>
   </dialog>
@@ -348,8 +430,8 @@
     let scanning = false;
     let loadingAsset = null;
     const SCAN_EVERY = 60;
-    const VIEWS = ['setups', 'markets', 'analysis', 'lab', 'paper', 'journal', 'settings'];
-    const TITLES = { setups: 'Setups', markets: 'Markets', analysis: 'Analysis', lab: 'Strategy lab', paper: 'Paper trading', journal: 'Journal', settings: 'Settings' };
+    const VIEWS = ['setups', 'markets', 'analysis', 'lab', 'paper', 'journal', 'settings', 'guide'];
+    const TITLES = { setups: 'Setups', markets: 'Markets', analysis: 'Analysis', lab: 'Strategy lab', paper: 'Paper trading', journal: 'Journal', settings: 'Settings', guide: 'Guide' };
     window.ruteInterval = () => currentInterval;
 
     // ---------------------------------------------------------------
@@ -364,7 +446,8 @@
     function fmtPrice(p) {
       if (p === undefined || p === null || p === '' || isNaN(p)) return '--';
       const n = Number(p), a = Math.abs(n);
-      const dec = a >= 100 ? 2 : a >= 10 ? 3 : a >= 0.01 ? 5 : 8;
+      // Tiny coins (0.0000140) need about 5 significant digits, or entry, stop and target look the same.
+      const dec = a >= 100 ? 2 : a >= 10 ? 3 : a >= 0.01 ? 5 : a > 0 ? Math.min(12, Math.ceil(-Math.log10(a)) + 4) : 2;
       return n.toLocaleString('en-US', { minimumFractionDigits: dec, maximumFractionDigits: dec });
     }
     function fmtPct(pct) {
@@ -494,7 +577,7 @@
         if (a.dataset.nav === tab) a.setAttribute('aria-current', 'page');
         else a.removeAttribute('aria-current');
       });
-      const inMore = ['lab', 'journal', 'settings'].includes(tab);
+      const inMore = ['lab', 'journal', 'settings', 'guide'].includes(tab);
       const moreTab = document.getElementById('tabMore');
       if (inMore) moreTab.setAttribute('aria-current', 'page'); else moreTab.removeAttribute('aria-current');
       document.title = `${TITLES[tab]} · RUTE`;
@@ -512,6 +595,7 @@
       currentInterval = tf;
       document.getElementById('intervalSelect').value = tf;
       showToast(`Scanning on ${document.getElementById('intervalSelect').selectedOptions[0].textContent.toLowerCase()}`);
+      if (window.RUTE && RUTE.insights && RUTE.insights.setChartTf) RUTE.insights.setChartTf(tf, false);
       if (currentTab === 'analysis') loadAssetForChart(selectedAsset);
       else currentAssetDetail = null;
       triggerScan(true);
@@ -535,6 +619,7 @@
         const prev = scanData && scanData.top_setups ? scanData.top_setups.length : 0;
         scanData = await res.json();
         renderAll();
+        refreshAnalysis();
         countdown = SCAN_EVERY;
         if (soundEnabled && scanData.top_setups && scanData.top_setups.length > prev && prev > 0) playChime();
       } catch (e) {
@@ -549,9 +634,10 @@
 
     function renderAll() {
       if (!scanData) return;
-      const n = (scanData.top_setups || []).length;
-      document.getElementById('kpiSetups').textContent = n;
-      document.getElementById('kpiSetupsNote').textContent = scanData.hidden_count ? `${scanData.hidden_count} hidden by your list` : `On ${labelInterval(scanData.interval || currentInterval)} candles`;
+      const all = scanData.top_setups || [];
+      const count = (lvl) => all.filter(s => gradeOf(s) === lvl).length;
+      document.getElementById('kpiSetups').textContent = count('best');
+      document.getElementById('kpiSetupsNote').textContent = `${count('riskier')} riskier, ${count('avoid')} not recommended${scanData.hidden_count ? `, ${scanData.hidden_count} hidden` : ''}`;
       const scanned = scanData.total_assets_scanned || 0;
       const total = scanData.total_catalog_size || scanned;
       document.getElementById('kpiScanned').textContent = scanned;
@@ -632,6 +718,59 @@
       return `<p class="note warn"><span class="dot"></span>${esc(h.issues[0].message)}</p>`;
     }
 
+    function gradeOf(s) { return (s.grade && s.grade.level) || (s.proven && s.avg_r > 0 ? 'riskier' : 'avoid'); }
+    const GRADE = {
+      best: { label: 'Best pick', cls: 'up' },
+      riskier: { label: 'Riskier option', cls: 'warn' },
+      avoid: { label: 'Not recommended', cls: 't3' },
+    };
+
+    function reasonsHtml(s) {
+      const g = s.grade;
+      if (!g) return edgeNote(s) + healthNote(s);
+      const li = (t, cls, ic) => `<li class="${cls}">${icon(ic)}<span>${esc(t)}</span></li>`;
+      return `<ul class="reasons" aria-label="Why">${(g.why || []).map(t => li(t, 'why', 'check')).join('')}</ul>
+        <ul class="reasons" aria-label="Risks">${(g.risks || []).map(t => li(t, 'risk', 'alert')).join('')}</ul>`;
+    }
+
+    function setupCard(s, i) {
+      const sym = esc(s.symbol);
+      const lvl = gradeOf(s);
+      const tags = [esc(s.type), s.tuned ? 'tuned settings' : '', s.market_open === false ? 'market closed' : ''].filter(Boolean).join(' · ');
+      return `<article class="card setup grade-${lvl}" aria-labelledby="setup-${i}">
+          <div class="setup-head">
+            <div style="min-width:0">
+              <p class="grade-label ${GRADE[lvl].cls}"><span class="dot"></span>${GRADE[lvl].label}</p>
+              <h2 class="setup-title truncate" id="setup-${i}">${esc(s.name)}</h2>
+              <p class="setup-meta"><span class="mono">${sym}</span> · ${tags}</p>
+            </div>
+            <div class="row" style="gap:4px;flex-wrap:nowrap">
+              <button type="button" class="icon-btn icon-btn-sm star" data-act="list-star" data-symbol="${sym}" aria-pressed="${s.starred ? 'true' : 'false'}" aria-label="Star ${esc(s.name)}" title="${s.starred ? 'Starred: shown first' : 'Star: show first'}">${icon('star')}</button>
+              <button type="button" class="icon-btn icon-btn-sm" data-act="list-hide" data-symbol="${sym}" aria-label="Hide ${esc(s.name)}" title="Hide this market">${icon('eye-off')}</button>
+            </div>
+          </div>
+          <div class="spread" style="flex-wrap: nowrap">
+            <span class="truncate" title="${esc(s.strategy)}">${sideHtml(s.action)} <span class="t2">· ${esc(s.strategy)}</span></span>
+            <span class="mono t2 body-s nowrap">now ${fmtPrice(s.price)}</span>
+          </div>
+          ${rRuler(s)}
+          <dl class="levels">
+            <div><dt>Entry</dt><dd>${fmtPrice(s.entry)}</dd></div>
+            <div><dt>Stop</dt><dd>${fmtPrice(s.sl)}</dd></div>
+            <div><dt>Target</dt><dd>${fmtPrice(s.tp1)}</dd></div>
+            <div><dt>Win rate</dt><dd>${esc(s.win_rate)}%</dd></div>
+            <div><dt>Profit factor</dt><dd>${esc(s.profit_factor)}</dd></div>
+            <div><dt>Avg result</dt><dd class="${signCls(s.avg_r)}">${fmtR(s.avg_r)}</dd></div>
+          </dl>
+          <div class="stack" style="gap:8px">${reasonsHtml(s)}</div>
+          <div class="setup-actions">
+            <button type="button" class="btn ${lvl === 'avoid' ? '' : 'btn-primary'}" data-act="trade" data-symbol="${sym}" data-strategy="${esc(s.strategy_id || '')}" data-action="${esc(s.action)}">Practice trade</button>
+            <button type="button" class="btn" data-act="analyze" data-symbol="${sym}">${icon('chart')}Chart</button>
+            <button type="button" class="icon-btn icon-btn-outline" data-act="copy-setup" data-i="${i}" aria-label="Copy ${esc(s.name)} setup" title="Copy the setup as text">${icon('copy')}</button>
+          </div>
+        </article>`;
+    }
+
     function renderSetups() {
       const box = document.getElementById('setupsContainer');
       const setups = scanData.top_setups || [];
@@ -644,46 +783,19 @@
           </div>`;
         return;
       }
-
-      box.innerHTML = setups.map((s, i) => {
-        const sym = esc(s.symbol);
-        const tags = [esc(s.type), s.tuned ? 'tuned settings' : '', s.market_open === false ? 'market closed' : ''].filter(Boolean).join(' · ');
-        return `<article class="card setup" aria-labelledby="setup-${i}">
-            <div class="setup-head">
-              <div style="min-width:0">
-                <h2 class="setup-title truncate" id="setup-${i}">${esc(s.name)}</h2>
-                <p class="setup-meta"><span class="mono">${sym}</span> · ${tags}</p>
-              </div>
-              <div class="row" style="gap:4px;flex-wrap:nowrap">
-                <button type="button" class="icon-btn icon-btn-sm star" data-act="list-star" data-symbol="${sym}" aria-pressed="${s.starred ? 'true' : 'false'}" aria-label="Star ${esc(s.name)}" title="${s.starred ? 'Starred: shown first' : 'Star: show first'}">${icon('star')}</button>
-                <button type="button" class="icon-btn icon-btn-sm" data-act="list-hide" data-symbol="${sym}" aria-label="Hide ${esc(s.name)}" title="Hide this market">${icon('eye-off')}</button>
-              </div>
-            </div>
-            <div class="spread" style="flex-wrap: nowrap">
-              <span class="truncate" title="${esc(s.strategy)}">${sideHtml(s.action)} <span class="t2">· ${esc(s.strategy)}</span></span>
-              <span class="mono t2 body-s nowrap">now ${fmtPrice(s.price)}</span>
-            </div>
-            ${rRuler(s)}
-            <dl class="levels">
-              <div><dt>Entry</dt><dd>${fmtPrice(s.entry)}</dd></div>
-              <div><dt>Stop</dt><dd>${fmtPrice(s.sl)}</dd></div>
-              <div><dt>Target</dt><dd>${fmtPrice(s.tp1)}</dd></div>
-              <div><dt>Win rate</dt><dd>${esc(s.win_rate)}%</dd></div>
-              <div><dt>Profit factor</dt><dd>${esc(s.profit_factor)}</dd></div>
-              <div><dt>Avg result</dt><dd class="${signCls(s.avg_r)}">${fmtR(s.avg_r)}</dd></div>
-            </dl>
-            <div class="stack" style="gap:6px">
-              ${edgeNote(s)}
-              ${s.mtf ? `<p class="note t2"><span class="dot t3"></span>Timeframes: ${esc(sentence(s.mtf.confluence_grade))} (${esc(s.mtf.confluence_score)}%)</p>` : ''}
-              ${healthNote(s)}
-            </div>
-            <div class="setup-actions">
-              <button type="button" class="btn btn-primary" data-act="trade" data-symbol="${sym}" data-strategy="${esc(s.strategy_id || '')}" data-action="${esc(s.action)}">Practice trade</button>
-              <button type="button" class="btn" data-act="analyze" data-symbol="${sym}">${icon('chart')}Chart</button>
-              <button type="button" class="icon-btn icon-btn-outline" data-act="copy-setup" data-i="${i}" aria-label="Copy ${esc(s.name)} setup" title="Copy levels">${icon('copy')}</button>
-            </div>
-          </article>`;
-      }).join('');
+      const groups = { best: [], riskier: [], avoid: [] };
+      setups.forEach((s, i) => groups[gradeOf(s)].push(setupCard(s, i)));
+      const head = (title, text, n) => `<div class="group-head"><h2>${title} <span class="t3 mono">${n}</span></h2><p>${text}</p></div>`;
+      let html = head('Best picks', 'Made money after costs over enough past trades, with the bigger trends behind them. Practise these first.', groups.best.length);
+      html += groups.best.length ? groups.best.join('') : `<div class="card empty-card" style="grid-column: 1 / -1">
+          <h2>No best pick right now</h2>
+          <p>None of the current setups passes every check. That is common: most strategies lose money after costs. Wait for the next scan, or practise a riskier option at a small risk to learn how it behaves.</p>
+        </div>`;
+      if (groups.riskier.length) html += head('Riskier options', 'Made money in the backtest but miss one check. Read the risks on each card first.', groups.riskier.length);
+      html += groups.riskier.join('');
+      if (groups.avoid.length) html += `<details class="group-more"><summary>Not recommended <span class="t3 mono">${groups.avoid.length}</span><span class="t3 body-s">Too few past trades, or they lost money after costs. Open to study them</span></summary>
+          <div class="setups">${groups.avoid.join('')}</div></details>`;
+      box.innerHTML = html;
     }
 
     function copyTrade(i) {
@@ -696,6 +808,9 @@
         `Stop ${fmtPrice(s.sl)}`,
         `Target ${fmtPrice(s.tp1)}${s.tp2 ? `, second target ${fmtPrice(s.tp2)}` : ''}`,
         `Reward to risk 1:${s.rr}`,
+        `RUTE grade: ${GRADE[gradeOf(s)].label}`,
+        ...((s.grade && s.grade.why) || []).map(t => `+ ${t}`),
+        ...((s.grade && s.grade.risks) || []).map(t => `- ${t}`),
         'Practice idea, not financial advice',
       ];
       navigator.clipboard.writeText(lines.join('\n')).then(
@@ -746,12 +861,28 @@
       }
     }
 
-    const TF_NAMES = { m15: '15 minutes', h1: '1 hour', macro: '4 hours and daily' };
+    // After every scan: run the market's numbers again, keeping the chart as it is (it moves on its own).
+    async function refreshAnalysis() {
+      const symbol = selectedAsset;
+      if (currentTab !== 'analysis' || !symbol || loadingAsset || document.hidden) return;
+      try {
+        const res = await fetch(`/api/asset/${encodeURIComponent(symbol)}?interval=${currentInterval}`);
+        const d = await res.json().catch(() => null);
+        if (!res.ok || !d || symbol !== selectedAsset || currentTab !== 'analysis' || loadingAsset) return;
+        d.__sym = symbol;
+        currentAssetDetail = d;
+        renderAnalysis(d, symbol);
+      } catch (e) { /* the next scan tries again */ }
+    }
+
+    const TF_NAMES = { m15: '15 minutes', h1: '1 hour', macro: 'Daily' };
     function trendCls(color) {
       return { emerald: 'up', teal: 'up', rose: 'down', amber: 'down' }[color] || 't3';
     }
 
     function renderAnalysis(d, symbol) {
+      document.getElementById('anTf').textContent = labelInterval(currentInterval);
+      document.getElementById('anUpdated').textContent = `Updated ${timeOf(Date.now() / 1000)}`;
       document.getElementById('anName').textContent = d.name || symbol;
       document.getElementById('anSymbol').textContent = d.symbol || symbol;
       document.getElementById('anType').textContent = d.type ? `· ${d.type}` : '';

@@ -37,6 +37,9 @@ It runs on your own laptop, uses only free data, and never touches real money.
 - **Charts.** Candlestick charts ([TradingView Lightweight Charts](https://github.com/tradingview/lightweight-charts),
   Apache-2.0) with the setup's entry, stop and target, your open trade and your past trades.
   The library ships in `static/vendor` with its license, so charts work without internet.
+  Candle sizes from 1 minute to daily, and the last candle moves live (every 5 seconds).
+- **Trade picks.** Each setup is graded best pick, riskier option or not recommended, with plain
+  reasons for and against. The Guide page explains how to practise a trade.
 - **Performance.** Win rate, average R, profit factor, worst drop, balance curve, results by
   strategy and market type, in dollars or Naira, and a CSV export of every trade.
 - **Your lists.** Star markets to see them first; hide markets so they are never shown or traded.

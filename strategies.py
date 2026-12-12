@@ -277,6 +277,12 @@ def live_signal(signals: pd.Series, fresh_bars: int = SIGNAL_FRESH_BARS):
     return 0, None
 
 
+def round_price(x: float) -> float:
+    """10 significant digits: 47821.53 stays 47821.53 and a 0.0000140041 coin keeps its stop distance
+    (a fixed 6 decimals put the stop of tiny coins right on the entry)."""
+    return float(f"{float(x):.10g}")
+
+
 def make_setup(action: str, entry: float, atr_value: float, atr_multiplier: float, rr_ratio: float) -> Dict[str, Any]:
     """
     Builds the live trade setup with EXACTLY the stop and target the backtest used,
@@ -293,9 +299,9 @@ def make_setup(action: str, entry: float, atr_value: float, atr_multiplier: floa
     return {
         "action": action,
         "entry": float(entry),
-        "sl": round(float(sl), 6),
-        "tp1": round(float(tp1), 6),
-        "tp2": round(float(tp2), 6),
+        "sl": round_price(sl),
+        "tp1": round_price(tp1),
+        "tp2": round_price(tp2),
         "rr": round(float(rr_ratio), 2),
         "risk": float(risk),
         "atr_multiplier": atr_multiplier,

@@ -255,7 +255,22 @@
     layout: { background: { type: 'solid', color: 'transparent' }, textColor: C.text, fontFamily: '"IBM Plex Mono", ui-monospace, monospace', fontSize: 11 },
     grid: { vertLines: { color: C.grid }, horzLines: { color: C.grid } },
     rightPriceScale: { borderColor: C.border },
-    timeScale: { borderColor: C.border, timeVisible },
+    // Times in your own time zone (the library works in UTC).
+    localization: {
+      timeFormatter: (t) => new Date(t * 1000).toLocaleString([], timeVisible
+        ? { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }
+        : { day: 'numeric', month: 'short', year: 'numeric' }),
+    },
+    timeScale: {
+      borderColor: C.border, timeVisible,
+      tickMarkFormatter: (t, type) => {
+        const d = new Date(t * 1000);
+        if (type === 0) return String(d.getFullYear());
+        if (type === 1) return d.toLocaleString([], { month: 'short' });
+        if (type === 2) return String(d.getDate());
+        return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      },
+    },
     crosshair: { vertLine: { color: C.text, labelBackgroundColor: '#22252a' }, horzLine: { color: C.text, labelBackgroundColor: '#22252a' } },
   });
   let lwcPromise = null;
@@ -290,7 +305,7 @@
       const chart = L.createChart(el, chartBase(interval !== '1d'));
       // Enough decimals for the market: 1.08452 for forex, 0.1258 for cheap coins, 4321.50 for indices.
       const last = data.candles[data.candles.length - 1].close;
-      const precision = last < 0.01 ? 8 : last < 10 ? 5 : last < 1000 ? 3 : 2;
+      const precision = last < 0.01 ? Math.min(12, Math.ceil(-Math.log10(Math.max(last, 1e-12))) + 4) : last < 10 ? 5 : last < 1000 ? 3 : 2;
       const series = chart.addSeries(L.CandlestickSeries, {
         upColor: C.up, downColor: C.down, borderVisible: false, wickUpColor: C.up, wickDownColor: C.down,
         priceFormat: { type: 'price', precision, minMove: 1 / 10 ** precision },
@@ -304,8 +319,12 @@
       if (s) { line(s.entry, C.entry, 'Entry'); line(s.sl, C.down, 'Stop'); line(s.tp1, C.up, 'Target'); }
       (data.positions || []).forEach(p => { line(p.entry, C.mine, 'Your entry', 0); line(p.sl, C.down, 'Your stop', 0); line(p.tp, C.up, 'Your target', 0); });
       if ((data.markers || []).length) L.createSeriesMarkers(series, data.markers);
-      chart.timeScale().fitContent();
+      // Show the latest ~120 candles, like TradingView; scroll or pinch to see the rest.
+      const n = data.candles.length;
+      if (n > 120) chart.timeScale().setVisibleLogicalRange({ from: n - 120, to: n + 3 });
+      else chart.timeScale().fitContent();
       charts.set(el, chart);
+      el._live = { series, symbol, interval, lastTime: data.candles[n - 1].time, lastClose: last, precision };
       el.setAttribute('aria-label', `${symbol} ${interval} candles${s ? `, entry ${s.entry}, stop ${s.sl}, target ${s.tp1}` : ''}`);
     } catch (e) {
       if (el._chartReq === req) el.innerHTML = `<div style="padding: 16px">${errHtml(e)}</div>`;
@@ -314,14 +333,98 @@
   RUTE.insights.drawChart = drawChart;
 
   // Chart in the Analysis view for the market picked with Analyze or a chip.
+  // Its candle size is its own (1m to 1D, like TradingView); the scan keeps 15m, 1h, 4h or daily.
+  const TF_SECONDS = { '1m': 60, '5m': 300, '15m': 900, '30m': 1800, '1h': 3600, '2h': 7200, '4h': 14400, '1d': 86400 };
+  const TF_WORDS = { '1m': '1 minute', '5m': '5 minute', '15m': '15 minute', '30m': '30 minute', '1h': '1 hour', '2h': '2 hour', '4h': '4 hour', '1d': 'daily' };
+  let chartTf = TF_SECONDS[localStorage.getItem('rute.chartTf')] ? localStorage.getItem('rute.chartTf') : (window.ruteInterval ? window.ruteInterval() : '1h');
+  let chartSymbol = null;
+
+  function markTf() {
+    document.querySelectorAll('#chartTfs [data-tf]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.tf === chartTf)));
+  }
   function showLabChart(symbol) {
     const el = document.getElementById('analysisChart');
     if (!symbol || !el) return;
-    const iv = window.ruteInterval ? window.ruteInterval() : '1h';
-    document.getElementById('chartTitle').textContent = `Price chart · ${iv === '1d' ? 'daily' : iv} candles`;
-    drawChart(el, symbol, iv);
+    chartSymbol = symbol;
+    el._live = null;
+    markTf();
+    document.getElementById('chartTitle').textContent = `Price chart · ${TF_WORDS[chartTf]} candles`;
+    setLive('<span class="t3">Loading candles</span>');
+    drawChart(el, symbol, chartTf).then(() => { liveTick(); });
   }
   RUTE.insights.showLabChart = showLabChart;
+  RUTE.insights.setChartTf = (tf, redraw = true) => {
+    if (!TF_SECONDS[tf]) return;
+    chartTf = tf;
+    localStorage.setItem('rute.chartTf', tf);
+    markTf();
+    if (redraw && chartSymbol) showLabChart(chartSymbol);
+  };
+  document.getElementById('chartTfs')?.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-tf]');
+    if (b && b.dataset.tf !== chartTf) RUTE.insights.setChartTf(b.dataset.tf);
+  });
+
+  // ---- Live candles: ask for the last 3 every 5 seconds and move the chart in place ----
+  function setLive(html) { const p = document.getElementById('chartLive'); if (p) p.innerHTML = html; }
+  function mmss(sec) {
+    sec = Math.max(0, Math.floor(sec));
+    const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s2 = sec % 60;
+    return (h ? `${h}:${String(m).padStart(2, '0')}` : String(m)) + ':' + String(s2).padStart(2, '0');
+  }
+  let liveFailures = 0;
+  let liveBusy = false;
+  function analysisVisible() {
+    const v = document.getElementById('view-analysis');
+    return v && !v.hidden && !document.hidden;
+  }
+  async function liveTick() {
+    const el = document.getElementById('analysisChart');
+    const live = el && el._live;
+    if (!live || liveBusy || !analysisVisible()) return;
+    liveBusy = true;
+    try {
+      const d = await api(`/api/chart/${encodeURIComponent(live.symbol)}/live?interval=${encodeURIComponent(live.interval)}`);
+      if (el._live !== live) return;                 // the market or candle size changed meanwhile
+      liveFailures = 0;
+      const step = TF_SECONDS[live.interval];
+      for (const c of d.candles || []) {
+        if (c.time < live.lastTime) continue;        // older than the chart's last candle: already drawn
+        if (c.time > live.lastTime + step * 3) { showLabChart(live.symbol); return; }   // missed candles: reload
+        live.series.update(c);
+        live.lastTime = c.time;
+        live.lastClose = c.close;
+      }
+      const price = document.getElementById('anPrice');
+      if (price && window.fmtPrice && document.getElementById('anSymbol')?.textContent === live.symbol) price.textContent = window.fmtPrice(live.lastClose);
+      live.checkedAt = Date.now();
+    } catch (e) {
+      liveFailures += 1;
+      if (liveFailures >= 2) setLive('<span class="warn">Live updates paused: no answer from the price feed. Trying again</span>');
+    } finally {
+      liveBusy = false;
+    }
+  }
+  // Every second: the candle countdown. Every 5 seconds: new prices.
+  let tickCount = 0;
+  setInterval(() => {
+    const el = document.getElementById('analysisChart');
+    const live = el && el._live;
+    if (!live || !analysisVisible()) return;
+    tickCount += 1;
+    if (tickCount % 5 === 0) liveTick();
+    if (liveFailures >= 2) return;
+    const step = TF_SECONDS[live.interval];
+    const left = live.lastTime + step - Date.now() / 1000;
+    if (left < -Math.max(step, 600)) {             // Yahoo can lag a few minutes; past that the market is shut
+      setLive('<span class="t3">No new candles: this market is closed right now. It moves again when it opens</span>');
+    } else if (live.interval === '1d') {
+      setLive('<span class="dot up"></span> <span class="t2">Live, updates every 5 seconds</span>');
+    } else {
+      setLive(`<span class="dot up"></span> <span class="t2">Live · this candle closes in <span class="mono">${mmss(Math.max(0, left))}</span></span>`);
+    }
+  }, 1000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) liveTick(); });
   if (typeof window.loadAssetForChart === 'function') {
     const origLoadAsset = window.loadAssetForChart;
     let latestAsset = null;

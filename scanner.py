@@ -25,6 +25,8 @@ import data_health
 from datetime import datetime, timezone
 from strategies import ALL_STRATEGIES
 from mtf_engine import get_mtf_matrix
+from setup_grade import grade, level_order
+from strategies import round_price
 from trade_journal import TradeJournal
 from rute_config import HISTORY_PERIOD, MIN_BACKTEST_TRADES, cost_pct_for
 
@@ -82,7 +84,7 @@ def _rebase_setup(setup: Dict[str, Any], live_price: float) -> Dict[str, Any]:
     out = dict(setup)
     out["signal_price"] = setup["entry"]
     for k in ("entry", "sl", "tp1", "tp2"):
-        out[k] = round(setup[k] + shift, 6)
+        out[k] = round_price(setup[k] + shift)
     return out
 
 
@@ -252,8 +254,14 @@ def build_top_setup(res: Dict[str, Any]) -> Optional[Dict[str, Any]]:
 
 
 def _sort_key(s: Dict[str, Any]):
-    # Proven setups first (best average R first), then unproven ones.
-    return (1 if s["proven"] else 0, s["opportunity_score"] if s["opportunity_score"] is not None else -1e9)
+    # Best picks first, then riskier ones, then the rest; inside each group proven first, best average R first.
+    return (level_order((s.get("grade") or {}).get("level")), 1 if s["proven"] else 0,
+            s["opportunity_score"] if s["opportunity_score"] is not None else -1e9)
+
+
+def _grade_all(items: List[Dict[str, Any]]) -> None:
+    for s in items:
+        s["grade"] = grade(s, MIN_BACKTEST_TRADES)
 
 
 def _journal_context() -> Dict[str, Any]:
@@ -334,6 +342,7 @@ def run_full_scan(interval: str = "1h") -> Dict[str, Any]:
     def _publish(final: bool = False):
         global _LATEST_SCAN
         with results_lock:
+            _grade_all(top_setups)             # again: timeframe data may have arrived
             top_setups.sort(key=_sort_key, reverse=True)
             snapshot_top = list(top_setups)
             snapshot_all = list(all_results)
@@ -346,6 +355,8 @@ def run_full_scan(interval: str = "1h") -> Dict[str, Any]:
                 "total_catalog_size": len(all_assets),
                 "top_setups_count": len(snapshot_top),
                 "proven_setups_count": sum(1 for s in snapshot_top if s["proven"]),
+                "best_count": sum(1 for s in snapshot_top if (s.get("grade") or {}).get("level") == "best"),
+                "riskier_count": sum(1 for s in snapshot_top if (s.get("grade") or {}).get("level") == "riskier"),
                 "min_backtest_trades": MIN_BACKTEST_TRADES,
                 "scan_complete": final,
                 "top_setups": snapshot_top,
@@ -358,6 +369,7 @@ def run_full_scan(interval: str = "1h") -> Dict[str, Any]:
             for f in as_completed(futures):
                 _process_result(f.result())
 
+        _grade_all(top_setups)
         top_setups.sort(key=_sort_key, reverse=True)
         _attach_mtf(top_setups[:5])
         _publish(final=not extended_assets)
@@ -376,6 +388,7 @@ def run_full_scan(interval: str = "1h") -> Dict[str, Any]:
                     for f in as_completed(futs):
                         _process_result(f.result())
                 with results_lock:
+                    _grade_all(top_setups)
                     top_setups.sort(key=_sort_key, reverse=True)
                     first_five = top_setups[:5]
                 _attach_mtf(first_five)

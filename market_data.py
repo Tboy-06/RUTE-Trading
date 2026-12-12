@@ -27,7 +27,7 @@ _CACHE_LOCK = threading.Lock()
 CACHE_TTL_SECONDS = 45  # default cache
 # Long histories barely change between scans; refetching them every minute only
 # invites rate limits. Fresh prices for trading come from get_live_price().
-CACHE_TTL_BY_INTERVAL = {"15m": 60, "1h": 300, "4h": 600, "1d": 1800}
+CACHE_TTL_BY_INTERVAL = {"1m": 15, "5m": 30, "15m": 60, "30m": 120, "1h": 300, "2h": 300, "4h": 600, "1d": 1800}
 
 
 def _fetch_direct_yahoo(symbol: str, interval: str = "1h", range_period: str = "1mo") -> Optional[pd.DataFrame]:
@@ -71,7 +71,10 @@ def _fetch_direct_yahoo(symbol: str, interval: str = "1h", range_period: str = "
     return None
 
 
-INTERVAL_SECONDS = {"15m": 900, "1h": 3600, "4h": 14400, "1d": 86400}
+# Scanning uses 15m/1h/4h/1d; the chart also offers 1m, 5m, 30m and 2h, like TradingView.
+INTERVAL_SECONDS = {"1m": 60, "5m": 300, "15m": 900, "30m": 1800, "1h": 3600, "2h": 7200, "4h": 14400, "1d": 86400}
+# Yahoo has no 2h or 4h candles: those are built from 1h.
+YAHOO_BUILT_FROM_1H = {"2h", "4h"}
 _PERIOD_DAYS = {"1d": 1, "5d": 5, "1mo": 30, "3mo": 91, "6mo": 182, "1y": 365, "2y": 730}
 
 
@@ -84,8 +87,7 @@ def bars_for_period(interval: str, period: str) -> int:
 
 def _fetch_from_binance(binance_symbol: str, interval: str = "1h", bars: int = 250) -> Optional[pd.DataFrame]:
     """Fetches crypto OHLCV bars from the Binance public API, paging back for long histories."""
-    interval_map = {"15m": "15m", "1h": "1h", "4h": "4h", "1d": "1d"}
-    bi_interval = interval_map.get(interval, "1h")
+    bi_interval = interval if interval in INTERVAL_SECONDS else "1h"   # Binance names them the same way
     bars = max(1, min(int(bars), 5000))
     frames: List[pd.DataFrame] = []
     end_time: Optional[int] = None
@@ -198,10 +200,10 @@ def get_market_candles(symbol: str, interval: str = "1h", period: str = "1mo") -
 
     # 2. Primary for Stocks, Forex & Commodities: Direct Yahoo Finance live JSON API.
     # Yahoo has no 4h candles, so 4h is built from 1h.
-    yahoo_interval = "1h" if interval == "4h" else interval
+    yahoo_interval = "1h" if interval in YAHOO_BUILT_FROM_1H else interval
     direct_df = _fetch_direct_yahoo(symbol, interval=yahoo_interval, range_period=period)
-    if direct_df is not None and interval == "4h":
-        direct_df = resample_ohlcv(direct_df, "4h")
+    if direct_df is not None and interval in YAHOO_BUILT_FROM_1H:
+        direct_df = resample_ohlcv(direct_df, interval)
     if direct_df is not None and len(direct_df) >= 20:
         with _CACHE_LOCK:
             _CACHE[cache_key] = (now, direct_df)
@@ -225,8 +227,8 @@ def get_market_candles(symbol: str, interval: str = "1h", period: str = "1mo") -
             })
             df = df[["timestamp", "open", "high", "low", "close", "volume"]]
             df["timestamp"] = pd.to_datetime(df["timestamp"], utc=True).dt.tz_localize(None)
-            if interval == "4h":
-                df = resample_ohlcv(df, "4h")
+            if interval in YAHOO_BUILT_FROM_1H:
+                df = resample_ohlcv(df, interval)
             with _CACHE_LOCK:
                 _CACHE[cache_key] = (now, df)
             return df
@@ -235,6 +237,41 @@ def get_market_candles(symbol: str, interval: str = "1h", period: str = "1mo") -
 
     logger.error(f"Real market data currently unreachable for {symbol}")
     return pd.DataFrame(columns=["timestamp", "open", "high", "low", "close", "volume"])
+
+
+# Shortest Yahoo range that still holds the last few candles of each timeframe.
+_RECENT_YAHOO_RANGE = {"1m": "1d", "5m": "1d", "15m": "5d", "30m": "5d", "1h": "5d", "2h": "5d", "4h": "1mo", "1d": "5d"}
+RECENT_TTL_BINANCE = 4     # seconds: Binance is real time and has generous limits
+RECENT_TTL_YAHOO = 10
+
+
+def get_recent_candles(symbol: str, interval: str, bars: int = 3) -> pd.DataFrame:
+    """
+    The last few candles, the newest one still forming, for the live chart.
+    Cached a few seconds so several open pages do not multiply the requests.
+    """
+    cache_key = f"recent_{symbol}_{interval}_{bars}"
+    now = time.time()
+    binance_sym = _binance_symbol_for(symbol)
+    ttl = RECENT_TTL_BINANCE if binance_sym else RECENT_TTL_YAHOO
+    with _CACHE_LOCK:
+        hit = _CACHE.get(cache_key)
+        if hit and now - hit[0] < ttl:
+            return hit[1].copy()
+    df = None
+    if binance_sym:
+        df = _fetch_from_binance(binance_sym, interval=interval, bars=bars)
+    if df is None or len(df) == 0:
+        yahoo_interval = "1h" if interval in YAHOO_BUILT_FROM_1H else interval
+        df = _fetch_direct_yahoo(symbol, interval=yahoo_interval, range_period=_RECENT_YAHOO_RANGE.get(interval, "5d"))
+        if df is not None and interval in YAHOO_BUILT_FROM_1H:
+            df = resample_ohlcv(df, interval)
+    if df is None or len(df) == 0:
+        return pd.DataFrame(columns=["timestamp", "open", "high", "low", "close", "volume"])
+    df = df.tail(bars).reset_index(drop=True)
+    with _CACHE_LOCK:
+        _CACHE[cache_key] = (now, df)
+    return df.copy()
 
 
 _LIVE_CACHE: Dict[str, tuple[float, float]] = {}

@@ -11,13 +11,14 @@ from pydantic import BaseModel
 
 import rute_db
 from deps import current_user
-from market_data import get_market_candles
-from rute_config import HISTORY_PERIOD
+from market_data import INTERVAL_SECONDS, get_market_candles, get_recent_candles
 
 router = APIRouter(prefix="/api", tags=["insights"])
 
 SYMBOL_RE = re.compile(r"^[A-Za-z0-9^=._\-]{1,20}$")
-INTERVAL_SECONDS = {"15m": 900, "1h": 3600, "4h": 14400, "1d": 86400}
+# Chart timeframes, like TradingView. 15m/1h/4h/1d use the same history as the scan (shared cache).
+CHART_PERIOD = {"1m": "1d", "5m": "5d", "15m": "1mo", "30m": "1mo", "1h": "6mo", "2h": "6mo", "4h": "1y", "1d": "2y"}
+BAD_INTERVAL = "interval must be one of " + ", ".join(CHART_PERIOD)
 MAX_BARS = 300
 
 
@@ -28,7 +29,7 @@ def check_symbol(symbol: str) -> str:
 
 
 def _candles(symbol: str, interval: str):
-    return get_market_candles(symbol, interval=interval, period=HISTORY_PERIOD.get(interval, "6mo"))
+    return get_market_candles(symbol, interval=interval, period=CHART_PERIOD.get(interval, "6mo"))
 
 
 def candle_rows(df) -> List[Dict[str, Any]]:
@@ -55,8 +56,8 @@ def snap(times: List[int], ts: Optional[float], step: int) -> Optional[int]:
 @router.get("/chart/{symbol}")
 def chart(symbol: str, interval: str = "1h", user=Depends(current_user)):
     check_symbol(symbol)
-    if interval not in INTERVAL_SECONDS:
-        raise HTTPException(400, "interval must be 15m, 1h, 4h or 1d")
+    if interval not in CHART_PERIOD:
+        raise HTTPException(400, BAD_INTERVAL)
     candles = candle_rows(_candles(symbol, interval))
     times = [c["time"] for c in candles]
     step = INTERVAL_SECONDS[interval]
@@ -95,6 +96,15 @@ def chart(symbol: str, interval: str = "1h", user=Depends(current_user)):
     markers.sort(key=lambda m: m["time"])
     return {"symbol": symbol, "interval": interval, "candles": candles, "setup": setup,
             "positions": positions, "markers": markers}
+
+
+@router.get("/chart/{symbol}/live")
+def chart_live(symbol: str, interval: str = "1h", user=Depends(current_user)):
+    """The last 3 candles, the newest still forming: the page polls this to move the chart."""
+    check_symbol(symbol)
+    if interval not in CHART_PERIOD:
+        raise HTTPException(400, BAD_INTERVAL)
+    return {"symbol": symbol, "interval": interval, "candles": candle_rows(get_recent_candles(symbol, interval, bars=3))}
 
 
 # ---------------------------------------------------------------
