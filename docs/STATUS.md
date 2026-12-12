@@ -26,7 +26,7 @@ history and is no longer updated.
 | Data checks | NYSE holidays and early closes, forex closed on 25 Dec and 1 Jan; bad price data is skipped and doubtful data gets a warning |
 | Interface | Redesigned: sidebar with Setups, Markets, Analysis, Strategy lab, Paper trading, Journal and Settings; bottom tab bar on phones; one stylesheet, no Tailwind; the phone link and QR code live in Settings |
 
-178 automated tests, all offline. The trade checker now runs 24 checks.
+179 automated tests, all offline. The trade checker now runs 24 checks.
 
 Phase 6 (forward-testing) is not code: it is the journal collecting real results while RUTE runs.
 It needs at least 4 weeks of running time, and the brain needs 300 closed setups.

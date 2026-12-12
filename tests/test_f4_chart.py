@@ -101,3 +101,13 @@ def test_chart_library_is_served_locally(client):
     page_js = open("static/insights.js", encoding="utf-8").read()
     assert "/vendor/lightweight-charts-5.4.0.js" in page_js
     assert "unpkg.com" not in page_js
+
+
+def test_chart_library_matches_its_integrity_hash():
+    # The browser refuses the file if one byte differs, e.g. after Git turns LF into CRLF.
+    import base64
+    import hashlib
+    import re
+    data = open("static/vendor/lightweight-charts-5.4.0.js", "rb").read()
+    want = re.search(r"LWC_SRI = '(sha384-[^']+)'", open("static/insights.js", encoding="utf-8").read()).group(1)
+    assert "sha384-" + base64.b64encode(hashlib.sha384(data).digest()).decode() == want

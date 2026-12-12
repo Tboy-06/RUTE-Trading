@@ -1,3 +1,6 @@
 # Windows launchers need CRLF line endings, or cmd misreads them.
 *.bat text eol=crlf
 *.cmd text eol=crlf
+
+# Third-party files are kept byte for byte: the page checks their sha384 hash.
+static/vendor/** -text
