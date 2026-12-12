@@ -20,13 +20,13 @@ history and is no longer updated.
 | Strategy Lab | Walk-forward tuning of each strategy per market (applied only when it clearly beats the normal settings), and your own strategies built from 12 conditions |
 | Protections | Pause after a losing streak, cooldown on a market after a loss on it, stop at a maximum drawdown |
 | Telegram | Daily brief at the hour you pick, and commands: /status /positions /top /brief /pause /resume |
-| Charts | Candlestick chart with the setup's entry, stop and target, your open trade, and your past entries and exits |
+| Charts | Candlestick chart with the setup's entry, stop and target, your open trade, and your past entries and exits. The chart library (TradingView Lightweight Charts 5.4.0, Apache 2.0) ships in `static/vendor`, so charts work offline |
 | Performance | Win rate, average R, profit factor, worst drop, balance curve, results by strategy and market type, Naira view, CSV export |
 | Your lists | Star markets to show them first, hide markets so they are never shown or traded |
 | Data checks | NYSE holidays and early closes, forex closed on 25 Dec and 1 Jan; bad price data is skipped and doubtful data gets a warning |
 | Interface | Redesigned: sidebar with Setups, Markets, Analysis, Strategy lab, Paper trading, Journal and Settings; bottom tab bar on phones; one stylesheet, no Tailwind; the phone link and QR code live in Settings |
 
-177 automated tests, all offline. The trade checker now runs 24 checks.
+178 automated tests, all offline. The trade checker now runs 24 checks.
 
 Phase 6 (forward-testing) is not code: it is the journal collecting real results while RUTE runs.
 It needs at least 4 weeks of running time, and the brain needs 300 closed setups.
@@ -81,7 +81,6 @@ came back "keep the normal settings": the tuned versions were not clearly better
     - Naira amounts use today's rate for every trade, not the rate on the day of each trade.
     - The trade check takes 2 to 4 seconds on this connection.
     - The `/api/tunnel` phone link counts everyone as one address for the login lockout.
-    - The chart library loads from unpkg.com the first time a chart opens, so charts need internet.
 13. The private repo `Tboy-06/RUTE` still has an old `rute_app.db` in its history (a test paper
     trade, no passwords or keys). The public repo does not. Purging it is optional.
 14. Optional: clean up the old `aremu2006/rute-ai-trading-bot` repo.

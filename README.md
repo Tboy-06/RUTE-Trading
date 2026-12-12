@@ -36,6 +36,7 @@ It runs on your own laptop, uses only free data, and never touches real money.
   strategies from 12 conditions and backtest them on any market.
 - **Charts.** Candlestick charts ([TradingView Lightweight Charts](https://github.com/tradingview/lightweight-charts),
   Apache-2.0) with the setup's entry, stop and target, your open trade and your past trades.
+  The library ships in `static/vendor` with its license, so charts work without internet.
 - **Performance.** Win rate, average R, profit factor, worst drop, balance curve, results by
   strategy and market type, in dollars or Naira, and a CSV export of every trade.
 - **Your lists.** Star markets to see them first; hide markets so they are never shown or traded.

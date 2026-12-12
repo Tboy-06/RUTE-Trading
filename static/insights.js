@@ -246,7 +246,8 @@
   // =====================================================================
   // Candlestick chart (TradingView lightweight-charts 5.4.0, Apache-2.0)
   // =====================================================================
-  const LWC_URL = 'https://unpkg.com/lightweight-charts@5.4.0/dist/lightweight-charts.standalone.production.js';
+  // TradingView Lightweight Charts 5.4.0 (Apache 2.0), shipped with RUTE so charts work offline.
+  const LWC_URL = '/vendor/lightweight-charts-5.4.0.js';
   const LWC_SRI = 'sha384-oqMcaI4Wk8y8LxBb5ZeIshGgv++WObZxJFlX2Q4YR6G15wDLNptTLuNelkiGmQzX';
   const C = { text: '#7f868f', grid: 'rgba(226,232,240,0.05)', border: 'rgba(226,232,240,0.1)', up: '#52b78e', down: '#e3726f', entry: '#a7adb5', mine: '#e6e8eb', accent: '#e2a84b' };
   const chartBase = (timeVisible) => ({
@@ -264,10 +265,9 @@
       lwcPromise = new Promise((resolve, reject) => {
         const s = document.createElement('script');
         s.src = LWC_URL;
-        s.integrity = LWC_SRI;          // refuses a changed file
-        s.crossOrigin = 'anonymous';
+        s.integrity = LWC_SRI;          // refuses a changed or damaged file
         s.onload = resolve;
-        s.onerror = () => { lwcPromise = null; reject(new Error('The chart library did not load. Check the internet connection')); };
+        s.onerror = () => { lwcPromise = null; reject(new Error('The chart library did not load. Refresh the page')); };
         document.head.appendChild(s);
       });
     }

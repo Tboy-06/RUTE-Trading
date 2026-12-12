@@ -90,3 +90,14 @@ def test_chart_needs_login():
     import server
     c = TestClient(server.app)
     assert c.get("/api/chart/BTC-USD").status_code == 401
+
+
+def test_chart_library_is_served_locally(client):
+    # Charts must work with no internet: the library ships with RUTE.
+    r = client.get("/vendor/lightweight-charts-5.4.0.js")
+    assert r.status_code == 200
+    assert "javascript" in r.headers["content-type"]
+    assert "Lightweight Charts" in r.text[:400]
+    page_js = open("static/insights.js", encoding="utf-8").read()
+    assert "/vendor/lightweight-charts-5.4.0.js" in page_js
+    assert "unpkg.com" not in page_js
