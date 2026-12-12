@@ -74,7 +74,7 @@ import insights_api
 app.include_router(insights_api.router)
 
 # Pages anyone may load (they contain no data; the data comes from the protected API).
-PUBLIC_PATHS = {"/login.html", "/auth.js", "/favicon.ico"}
+PUBLIC_PATHS = {"/login.html", "/auth.js", "/rute.css", "/favicon.ico"}
 ADMIN_PREFIXES = ("/api/tunnel", "/api/admin")
 UNSAFE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
 
@@ -103,6 +103,10 @@ async def require_login(request: Request, call_next):
     response.headers.setdefault("X-Frame-Options", "DENY")
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
     response.headers.setdefault("Referrer-Policy", "same-origin")
+    if not path.startswith("/api/"):
+        # Pages and scripts: the browser checks for a newer copy each time (a cheap 304 when unchanged),
+        # so after an update it never runs old scripts against new pages.
+        response.headers.setdefault("Cache-Control", "no-cache")
     return response
 
 STATIC_DIR = os.path.join(os.path.dirname(__file__), "static")

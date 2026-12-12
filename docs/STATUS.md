@@ -12,7 +12,7 @@ history and is no longer updated.
 |---|---|
 | Phase 0 | Local setup, launchers, plan |
 | Phase 1 | Honest scanner: R after costs, 20-trade minimum, closed candles, matching live/backtest levels, market hours |
-| Phase 2 | Paper trading engine, "Take trade" button, Paper Trading tab |
+| Phase 2 | Paper trading engine, "Practice trade" button, Paper trading page |
 | Phase 3 | Trade checker, risk settings panel, free news calendar |
 | Phase 4 | Logins, admin, users, sessions, lockout, protected API |
 | Phase 5 | Practice brokers (Alpaca paper, Binance testnet, MT5 demo), encrypted keys, auto mode, kill switch, Telegram alerts |
@@ -24,8 +24,9 @@ history and is no longer updated.
 | Performance | Win rate, average R, profit factor, worst drop, balance curve, results by strategy and market type, Naira view, CSV export |
 | Your lists | Star markets to show them first, hide markets so they are never shown or traded |
 | Data checks | NYSE holidays and early closes, forex closed on 25 Dec and 1 Jan; bad price data is skipped and doubtful data gets a warning |
+| Interface | Redesigned: sidebar with Setups, Markets, Analysis, Strategy lab, Paper trading, Journal and Settings; bottom tab bar on phones; one stylesheet, no Tailwind; the phone link and QR code live in Settings |
 
-175 automated tests, all offline. The trade checker now runs 24 checks.
+177 automated tests, all offline. The trade checker now runs 24 checks.
 
 Phase 6 (forward-testing) is not code: it is the journal collecting real results while RUTE runs.
 It needs at least 4 weeks of running time, and the brain needs 300 closed setups.
@@ -71,7 +72,7 @@ came back "keep the normal settings": the tuned versions were not clearly better
     `IMPLEMENTATION_PLAN.md`.
 
 ### Check for yourself
-11. Take a few paper trades and watch them close in the Paper Trading tab and the Performance card.
+11. Take a few paper trades and watch them close on the Paper trading page and its Performance card.
 12. Known limits:
     - Stops only work while the laptop runs RUTE. Alpaca stock trades are the exception: their
       stop and target sit at Alpaca.

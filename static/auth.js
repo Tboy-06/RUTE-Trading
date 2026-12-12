@@ -26,21 +26,12 @@
     },
   };
 
-  // Small user badge with a logout button, top-right of the dashboard.
+  // Who is signed in: the dashboard shows the name in its sidebar and hides admin-only parts for others.
   document.addEventListener('DOMContentLoaded', async () => {
     if (location.pathname.endsWith('/login.html')) return;
     const st = await window.RUTE_AUTH.me();
     if (!st || !st.user) return;
     window.RUTE_USER = st.user;
-    const el = document.createElement('div');
-    el.className = 'fixed top-3 right-3 z-50 flex items-center space-x-2 bg-slate-950/90 border border-white/10 rounded-xl px-3 py-1.5 text-[11px] text-slate-300';
-    const name = document.createElement('span');
-    name.textContent = st.user.username + (st.user.is_admin ? ' (admin)' : '');
-    const out = document.createElement('button');
-    out.textContent = 'Log out';
-    out.className = 'text-slate-400 hover:text-rose-400 font-bold';
-    out.onclick = () => window.RUTE_AUTH.logout();
-    el.append(name, out);
-    document.body.appendChild(el);
+    document.dispatchEvent(new CustomEvent('rute:user', { detail: st.user }));
   });
 })();

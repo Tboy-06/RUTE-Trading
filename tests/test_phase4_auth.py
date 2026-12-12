@@ -79,6 +79,23 @@ def test_api_needs_login(client):
     assert client.get("/login.html").status_code == 200
 
 
+def test_login_page_styles_load_without_login(client):
+    # The login page shares the app's stylesheet, so it must load before anyone logs in.
+    client.cookies.clear()
+    r = client.get("/rute.css")
+    assert r.status_code == 200
+    assert "text/css" in r.headers["content-type"]
+    # Other front-end files still need a login.
+    assert client.get("/trading.js").status_code == 401
+
+
+def test_pages_are_revalidated_not_cached(client):
+    # After an update the browser must not keep running old scripts next to new pages.
+    client.cookies.clear()
+    for path in ("/login.html", "/auth.js", "/rute.css"):
+        assert "no-cache" in client.get(path).headers.get("cache-control", ""), path
+
+
 def test_post_needs_header(client):
     r = client.post("/api/auth/login", json={"username": "x", "password": "y"})
     assert r.status_code == 403

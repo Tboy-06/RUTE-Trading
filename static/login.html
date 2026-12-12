@@ -2,58 +2,53 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>RUTE - Log in</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0d0e10">
+  <title>Log in · RUTE</title>
   <script src="/auth.js"></script>
-  <style>
-    * { box-sizing: border-box; }
-    body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
-           background: #050811; color: #e2e8f0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; padding: 16px; }
-    .card { width: 100%; max-width: 380px; background: #0a0f1d; border: 1px solid rgba(255,255,255,.08);
-            border-radius: 20px; padding: 28px; }
-    h1 { margin: 0 0 4px; font-size: 22px; letter-spacing: .5px; }
-    h1 span { color: #22d3ee; }
-    p.sub { margin: 0 0 20px; color: #94a3b8; font-size: 13px; line-height: 1.5; }
-    label { display: block; font-size: 12px; color: #94a3b8; margin: 12px 0 6px; }
-    input { width: 100%; padding: 11px 12px; border-radius: 10px; border: 1px solid rgba(255,255,255,.12);
-            background: #050811; color: #fff; font-size: 14px; }
-    input:focus { outline: 2px solid #22d3ee; outline-offset: 1px; }
-    button { width: 100%; margin-top: 18px; padding: 12px; border: 0; border-radius: 12px; font-weight: 800;
-             font-size: 14px; color: #050811; background: linear-gradient(90deg, #22d3ee, #34d399); cursor: pointer; }
-    button:disabled { opacity: .6; cursor: default; }
-    .err { color: #fb7185; font-size: 13px; min-height: 18px; margin-top: 12px; }
-    .switch { margin-top: 14px; font-size: 12px; color: #94a3b8; text-align: center; }
-    .switch .link { width: auto; margin: 0; padding: 0; background: none; color: #22d3ee; font-weight: 600;
-                    font-size: 12px; text-decoration: underline; }
-    label.show { display: flex; align-items: center; gap: 6px; margin-top: 8px; }
-    label.show input { width: auto; }
-    .note { font-size: 11px; color: #64748b; margin-top: 16px; line-height: 1.5; }
-  </style>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/rute.css">
 </head>
 <body>
-  <form class="card" id="form" method="post" action="/login.html" autocomplete="on">
-    <h1>RUTE <span>Scanner</span></h1>
-    <p class="sub" id="sub">Log in to continue.</p>
-    <label for="username">Username</label>
-    <input id="username" name="username" autocomplete="username" required minlength="3" maxlength="32"
-           spellcheck="false" autocapitalize="none" autocorrect="off">
-    <label for="password">Password</label>
-    <input id="password" name="password" type="password" autocomplete="current-password" required>
-    <label class="show"><input type="checkbox" id="showPw"> Show password</label>
-    <div id="confirmWrap" hidden>
-      <label for="confirm">Type the password again</label>
-      <input id="confirm" type="password" autocomplete="new-password">
-    </div>
-    <button type="submit" id="submit">Log in</button>
-    <div class="err" id="err" role="alert"></div>
-    <div class="switch" id="switch" hidden><button type="button" class="link" id="switchLink">Create an account</button></div>
-    <p class="note" id="pwHint">Forgot your password? Ask the admin of this RUTE to set a new one.</p>
-    <p class="note">Paper trading only. Nothing here is financial advice.</p>
-  </form>
+  <main class="auth-page">
+    <form class="auth-card" id="form" method="post" action="/login.html" autocomplete="on" novalidate>
+      <div>
+        <p class="brand" style="padding: 0; margin-bottom: 24px"><b>RUTE</b><span>Scanner</span></p>
+        <h1 id="heading">Log in</h1>
+        <p class="t2" id="sub" style="margin-top: 4px">Scan forex, crypto and stocks, and practice any setup with paper money.</p>
+      </div>
+      <div class="card stack">
+        <label class="field" for="username"><span>Username</span>
+          <input id="username" name="username" class="input" autocomplete="username" required minlength="3" maxlength="32"
+                 spellcheck="false" autocapitalize="none" autocorrect="off">
+        </label>
+        <label class="field" for="password"><span>Password</span>
+          <input id="password" name="password" class="input" type="password" autocomplete="current-password" required>
+        </label>
+        <div class="field" id="confirmWrap" hidden>
+          <label for="confirm">Type the password again</label>
+          <input id="confirm" class="input" type="password" autocomplete="new-password">
+        </div>
+        <label class="check body-s t2"><input type="checkbox" id="showPw">Show password</label>
+        <button type="submit" class="btn btn-primary btn-block" id="submit">Log in</button>
+        <p class="note down" id="err" role="alert" hidden><span class="dot"></span><span id="errText"></span></p>
+      </div>
+      <p class="body-s t2" id="switch" hidden style="text-align: center"><button type="button" class="link-btn" id="switchLink">Create an account</button></p>
+      <p class="small t3" id="pwHint">Forgot your password? Ask the admin of this RUTE to set a new one.</p>
+      <p class="small t3">Paper trading only. Nothing here is financial advice.</p>
+    </form>
+  </main>
 
   <script>
     let mode = 'login';
     const $ = (id) => document.getElementById(id);
+
+    function showError(msg) {
+      $('errText').textContent = msg || '';
+      $('err').hidden = !msg;
+    }
 
     function setMode(m, status) {
       mode = m;
@@ -61,21 +56,28 @@
       $('confirmWrap').hidden = m === 'login';
       $('confirm').required = m !== 'login';
       pw.autocomplete = m === 'login' ? 'current-password' : 'new-password';
+      pw.minLength = m === 'login' ? 0 : 10;
+      showError('');
       if (m === 'setup') {
-        $('sub').textContent = 'First run: create the admin account for this laptop. Use at least 10 characters.';
+        $('heading').textContent = 'Create the admin account';
+        $('sub').textContent = 'First run on this laptop. Use a password of 10 or more characters.';
         $('submit').textContent = 'Create admin account';
         $('switch').hidden = true;
         $('pwHint').hidden = true;
       } else if (m === 'signup') {
-        $('sub').textContent = 'Create your account. Each account gets its own $10,000 paper balance.';
+        $('heading').textContent = 'Create your account';
+        $('sub').textContent = 'Each account gets its own $10,000 paper balance.';
         $('submit').textContent = 'Create account';
         $('switch').hidden = false;
         $('switchLink').textContent = 'I already have an account';
+        $('pwHint').hidden = true;
       } else {
-        $('sub').textContent = 'Log in to continue.';
+        $('heading').textContent = 'Log in';
+        $('sub').textContent = 'Scan forex, crypto and stocks, and practice any setup with paper money.';
         $('submit').textContent = 'Log in';
         $('switch').hidden = !(status && status.allow_signup);
         $('switchLink').textContent = 'Create an account';
+        $('pwHint').hidden = false;
       }
     }
 
@@ -84,7 +86,8 @@
       if (st && st.logged_in) { location.href = '/'; return; }
       if (st && st.needs_setup) {
         if (!st.setup_allowed_here) {
-          $('sub').textContent = 'RUTE is not set up yet. Open it on the laptop that runs it to create the admin account.';
+          $('heading').textContent = 'Not set up yet';
+          $('sub').textContent = 'Open RUTE on the laptop that runs it to create the admin account.';
           $('form').querySelectorAll('input,button').forEach(el => el.disabled = true);
           return;
         }
@@ -103,9 +106,11 @@
 
     $('form').addEventListener('submit', async (e) => {
       e.preventDefault();
-      $('err').textContent = '';
+      showError('');
+      if (!$('form').reportValidity()) return;
       if (mode !== 'login' && $('password').value !== $('confirm').value) {
-        $('err').textContent = 'The two passwords do not match.';
+        showError('The two passwords do not match');
+        $('confirm').focus();
         return;
       }
       $('submit').disabled = true;
@@ -116,10 +121,10 @@
           body: JSON.stringify({ username: $('username').value.trim(), password: $('password').value }),
         });
         const data = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(typeof data.detail === 'string' ? data.detail : 'Something went wrong.');
+        if (!res.ok) throw new Error(typeof data.detail === 'string' ? data.detail : 'Something went wrong. Try again');
         location.href = '/';
       } catch (err) {
-        $('err').textContent = err.message;
+        showError(err.message);
       } finally {
         $('submit').disabled = false;
       }
