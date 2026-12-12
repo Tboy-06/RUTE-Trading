@@ -187,8 +187,18 @@ def check_correlation(c: CheckContext):
 
 def check_market_open(c: CheckContext):
     if not is_market_open(c.asset_type):
-        return _r("market_open", BLOCK, "Market closed", "This market is closed right now.")
+        from market_hours import closed_reason
+        reason = closed_reason(c.asset_type) or "outside trading hours"
+        return _r("market_open", BLOCK, "Market closed", f"This market is closed right now ({reason}).")
     return _r("market_open", PASS, "Market open", "Market is open.")
+
+
+def check_data_health(c: CheckContext):
+    health = c.setup.get("data_health") or {}
+    issues = health.get("issues") or []
+    if health.get("status") in ("WARN", "BAD") and issues:
+        return _r("data_health", WARN, "Price data looks off", " ".join(i["message"] for i in issues[:3]))
+    return _r("data_health", PASS, "Price data looks fine", "No problems found in the price data.")
 
 
 def check_stale(c: CheckContext):
@@ -355,7 +365,7 @@ CHECKS: List[Callable[[CheckContext], Optional[Dict[str, str]]]] = [
     check_kill_switch, check_allowed_market, check_blacklist, check_broker, check_market_open, check_daily_loss,
     protections.check_drawdown, protections.check_loss_streak, protections.check_symbol_cooldown,
     check_max_positions,
-    check_duplicate, check_stale, check_stop_side, check_stop_distance, check_target_side,
+    check_duplicate, check_data_health, check_stale, check_stop_side, check_stop_distance, check_target_side,
     check_entry_drift, check_rr, check_size, check_backtest, check_correlation, check_spread, check_news,
     check_brain,
 ]

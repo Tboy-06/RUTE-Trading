@@ -109,6 +109,7 @@ def test_scanner_uses_override(monkeypatch):
     import strategy_tuning as st
     sym = "T" + uuid.uuid4().hex[:6].upper()
     monkeypatch.setattr(scanner, "get_market_candles", lambda *a, **k: make_df())
+    monkeypatch.setattr(scanner, "_health_now", lambda: make_df()["timestamp"].iloc[-1].to_pydatetime())  # synthetic candles are from 2025
     monkeypatch.setattr(scanner, "drop_unclosed_bar", lambda df, interval: df)
     st.apply(sym, "liquidity_sweep", {"verdict": "BETTER", "recommended_params": {"rr_ratio": 3.0, "atr_multiplier": 1.0},
                                       "tuned_oos_avg_r": 0.2, "tuned_oos_trades": 30})
@@ -187,6 +188,7 @@ def test_scanner_includes_custom_strategies(monkeypatch):
     import custom_strategy as cs
     import scanner
     monkeypatch.setattr(scanner, "get_market_candles", lambda *a, **k: make_df())
+    monkeypatch.setattr(scanner, "_health_now", lambda: make_df()["timestamp"].iloc[-1].to_pydatetime())  # synthetic candles are from 2025
     monkeypatch.setattr(scanner, "drop_unclosed_bar", lambda df, interval: df)
     saved = cs.save({**GOOD_SPEC, "name": "Scanner test " + uuid.uuid4().hex[:4]})
     try:

@@ -21,6 +21,8 @@ from typing import Dict, Any, List, Optional
 from market_data import WATCHLIST, get_market_candles, drop_unclosed_bar
 from market_catalog import CORE_PRIORITY_SYMBOLS
 from market_hours import is_market_open
+import data_health
+from datetime import datetime, timezone
 from strategies import ALL_STRATEGIES
 from mtf_engine import get_mtf_matrix
 from trade_journal import TradeJournal
@@ -84,6 +86,11 @@ def _rebase_setup(setup: Dict[str, Any], live_price: float) -> Dict[str, Any]:
     return out
 
 
+def _health_now():
+    """Current time for data health checks (tests replace this)."""
+    return datetime.now(timezone.utc)
+
+
 def scan_asset(symbol: str, asset_info: Dict[str, Any], interval: str = "1h", include_candles: bool = True) -> Dict[str, Any]:
     """Runs all strategies on a single asset and calculates confluence & backtest statistics."""
     period = HISTORY_PERIOD.get(interval, "6mo")
@@ -93,6 +100,10 @@ def scan_asset(symbol: str, asset_info: Dict[str, Any], interval: str = "1h", in
         return _empty_result(symbol, asset_info, df_full, "insufficient_data")
 
     asset_type = asset_info.get("type", "unknown")
+    health = data_health.assess(df_full, interval, asset_type, _health_now())
+    if health["status"] == "BAD":
+        logger.warning(f"Skipping {symbol}: bad data ({'; '.join(i['message'] for i in health['issues'])})")
+        return dict(_empty_result(symbol, asset_info, df_full, "bad_data"), data_health=health)
     cost_pct = cost_pct_for(asset_type)
     live_price = float(df_full["close"].iloc[-1])
     prev_price = float(df["close"].iloc[-2]) if len(df) >= 2 else live_price
@@ -189,6 +200,7 @@ def scan_asset(symbol: str, asset_info: Dict[str, Any], interval: str = "1h", in
         "mtf": mtf_data,
         "market_open": is_market_open(asset_type),
         "min_backtest_trades": MIN_BACKTEST_TRADES,
+        "data_health": health,
     }
 
 
@@ -220,6 +232,7 @@ def build_top_setup(res: Dict[str, Any]) -> Optional[Dict[str, Any]]:
         "strategy": setup["strategy_name"],
         "strategy_id": setup["strategy_id"],
         "tuned": bool(setup.get("tuned")),
+        "data_health": res.get("data_health"),
         "win_rate": setup.get("win_rate", 0.0),
         "loss_rate": setup.get("loss_rate", 0.0),
         "profit_factor": setup.get("profit_factor", 0.0),
@@ -302,7 +315,7 @@ def run_full_scan(interval: str = "1h") -> Dict[str, Any]:
             return None
 
     def _process_result(res):
-        if not res or res.get("status") == "insufficient_data":
+        if not res or res.get("status") in ("insufficient_data", "bad_data"):
             return
         with results_lock:
             all_results.append(res)
