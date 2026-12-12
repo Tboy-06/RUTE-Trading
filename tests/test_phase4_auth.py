@@ -14,11 +14,19 @@ PW = "correct-horse-battery"
 
 
 @pytest.fixture(scope="module")
-def client():
+def client(tmp_path_factory):
     import server
+    import rute_db
+    # A fresh, empty app database for this file, so first-run setup is really tested
+    # no matter which other test files created users before.
+    mp = pytest.MonkeyPatch()
+    mp.setattr(rute_db, "APP_DB_PATH", str(tmp_path_factory.mktemp("p4") / "rute_app.db"))
+    mp.setattr(rute_db, "_INITIALISED", False)
     auth_api.LOOPBACK.add("testclient")   # TestClient's address counts as "on the laptop"
     c = TestClient(server.app)            # no "with": the startup scan does not run
-    return c
+    yield c
+    mp.undo()
+    rute_db._INITIALISED = False
 
 
 def fresh_name():

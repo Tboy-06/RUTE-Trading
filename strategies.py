@@ -79,6 +79,7 @@ def _empty_backtest() -> Dict[str, Any]:
         "profit_factor": 0.0,
         "avg_pnl_pct": 0.0,
         "avg_r": 0.0,
+        "r_std": 0.0,
         "total_r": 0.0,
         "max_drawdown_pct": 0.0,
         "max_drawdown_r": 0.0,
@@ -125,7 +126,13 @@ def simulate_backtest(
     highs = df["high"].values
     lows = df["low"].values
     opens = df["open"].values
-    timestamps = df["timestamp"].values
+    ts_col = df["timestamp"]
+    try:
+        if ts_col.dt.tz is not None:
+            ts_col = ts_col.dt.tz_convert(None)   # same UTC wall time as before, without the pandas warning
+    except AttributeError:
+        pass
+    timestamps = ts_col.to_numpy()
     signal_vals = signals.values
     atr_vals = np.nan_to_num(atr.bfill().values, nan=0.0)
 
@@ -241,6 +248,7 @@ def simulate_backtest(
         "profit_factor": profit_factor,
         "avg_pnl_pct": round(float(np.mean([t["pnl_pct"] for t in trades])), 3),
         "avg_r": round(float(np.mean(r_values)), 3),
+        "r_std": round(float(np.std(r_values)), 4),
         "total_r": round(float(np.sum(r_values)), 2),
         "max_drawdown_pct": round(max_dd, 1),
         "max_drawdown_r": round(max_dd_r, 2),
@@ -297,217 +305,142 @@ def make_setup(action: str, entry: float, atr_value: float, atr_multiplier: floa
 # -------------------------------------------------------------
 # Strategies Implementations
 # -------------------------------------------------------------
+#
+# Each strategy only decides WHEN to buy or sell (signals). The stop and target
+# come from two numbers, rr_ratio and atr_multiplier, kept in DEFAULT_PARAMS so
+# the tuner can test other values. run() is shared, so the backtest and the live
+# setup always use the same rule and the same numbers.
 
-class AlphaTrendStrategy:
-    """Trend confluence: EMA 20 > EMA 50 > EMA 200 + Volume confirmation."""
-    name = "AlphaTrend Momentum"
-    description = "Trend-following strategy combining multi-EMA hierarchy with volume expansion."
+def run_strategy(strat, df: pd.DataFrame, cost_pct: float = 0.0,
+                 params: Optional[Dict[str, float]] = None) -> Dict[str, Any]:
+    if len(df) < strat.MIN_BARS:
+        return {"status": "insufficient_data"}
+
+    p = dict(strat.DEFAULT_PARAMS)
+    if params:
+        p = {"rr_ratio": float(params["rr_ratio"]), "atr_multiplier": float(params["atr_multiplier"])}
+    tuned = p != strat.DEFAULT_PARAMS
+
+    signals = strat.signals(df)
+    atr = calculate_atr(df, 14)
+    backtest = simulate_backtest(df, signals, rr_ratio=p["rr_ratio"], atr_multiplier=p["atr_multiplier"],
+                                 cost_pct=cost_pct)
+
+    last_close = float(df["close"].iloc[-1])
+    last_atr = float(atr.iloc[-1])
+    current_sig = "NEUTRAL"
+    setup = None
+    sig, ago = live_signal(signals)
+    if sig in (1, -1):
+        current_sig = "BUY" if sig == 1 else "SELL"
+        setup = make_setup(current_sig, last_close, last_atr, p["atr_multiplier"], p["rr_ratio"])
+        setup["bars_since_signal"] = ago
+
+    return {
+        "strategy_id": strat.strategy_id,
+        "name": strat.name,
+        "description": strat.description,
+        "signal": current_sig,
+        "setup": setup,
+        "backtest": backtest,
+        "params": p,
+        "tuned": tuned,
+    }
+
+
+class BaseStrategy:
+    strategy_id = ""
+    name = ""
+    description = ""
+    MIN_BARS = 30
+    DEFAULT_PARAMS: Dict[str, float] = {"rr_ratio": 1.5, "atr_multiplier": 1.5}
 
     @staticmethod
-    def run(df: pd.DataFrame, cost_pct: float = 0.0) -> Dict[str, Any]:
-        if len(df) < 50:
-            return {"status": "insufficient_data"}
+    def signals(df: pd.DataFrame) -> pd.Series:
+        raise NotImplementedError
 
+    @classmethod
+    def run(cls, df: pd.DataFrame, cost_pct: float = 0.0, params: Optional[Dict[str, float]] = None) -> Dict[str, Any]:
+        return run_strategy(cls, df, cost_pct, params)
+
+
+class AlphaTrendStrategy(BaseStrategy):
+    """Trend confluence: EMA 20 > EMA 50 + Volume confirmation."""
+    strategy_id = "alpha_trend"
+    name = "AlphaTrend Momentum"
+    description = "Trend-following strategy combining multi-EMA hierarchy with volume expansion."
+    MIN_BARS = 50
+    DEFAULT_PARAMS = {"rr_ratio": 1.8, "atr_multiplier": 1.4}
+
+    @staticmethod
+    def signals(df: pd.DataFrame) -> pd.Series:
         ema20 = calculate_ema(df["close"], 20)
         ema50 = calculate_ema(df["close"], 50)
-        ema200 = calculate_ema(df["close"], min(len(df) - 1, 200))
         vol_sma = calculate_sma(df["volume"], 20)
-        atr = calculate_atr(df, 14)
-
         signals = pd.Series(0, index=df.index)
-        
-        # Check if volume data is present and non-trivial (Forex typically has volume=0 on Yahoo)
+        # Forex often has no real volume on free feeds; then the volume filter is skipped.
         has_real_volume = bool((df["volume"].sum() > 0) and (df["volume"].std() > 0))
         vol_filter = (df["volume"] > vol_sma * 1.05) if has_real_volume else pd.Series(True, index=df.index)
-
-        # Bullish conditions: Price > EMA20 > EMA50 and Volume > Average (when volume available)
         bull = (df["close"] > ema20) & (ema20 > ema50) & vol_filter
         bear = (df["close"] < ema20) & (ema20 < ema50) & vol_filter
-        
-        # Trigger on crossover / initial alignment
         prev_bull = bull.shift(1, fill_value=False).astype(bool)
         prev_bear = bear.shift(1, fill_value=False).astype(bool)
         signals[bull & ~prev_bull] = 1
         signals[bear & ~prev_bear] = -1
-
-        backtest = simulate_backtest(df, signals, rr_ratio=1.8, atr_multiplier=1.4, cost_pct=cost_pct)
-
-        # Current status
-        last_close = float(df["close"].iloc[-1])
-        last_atr = float(atr.iloc[-1])
-        current_sig = "NEUTRAL"
-        setup = None
-
-        sig, ago = live_signal(signals)
-        if sig == 1:
-            current_sig = "BUY"
-            setup = make_setup("BUY", last_close, last_atr, 1.4, 1.8)
-        elif sig == -1:
-            current_sig = "SELL"
-            setup = make_setup("SELL", last_close, last_atr, 1.4, 1.8)
-        if setup:
-            setup["bars_since_signal"] = ago
-
-        return {
-            "strategy_id": "alpha_trend",
-            "name": AlphaTrendStrategy.name,
-            "description": AlphaTrendStrategy.description,
-            "signal": current_sig,
-            "setup": setup,
-            "backtest": backtest
-        }
+        return signals
 
 
-class RSIDivergenceBollingerStrategy:
+class RSIDivergenceBollingerStrategy(BaseStrategy):
     """Mean reversion: RSI overbought/oversold with Bollinger Band rejection."""
+    strategy_id = "rsi_bollinger"
     name = "RSI & Bollinger Mean Reversion"
     description = "Identifies overextended price spikes touching outer Bollinger Bands with RSI extreme exhaustion."
+    MIN_BARS = 30
+    DEFAULT_PARAMS = {"rr_ratio": 1.5, "atr_multiplier": 1.2}
 
     @staticmethod
-    def run(df: pd.DataFrame, cost_pct: float = 0.0) -> Dict[str, Any]:
-        if len(df) < 30:
-            return {"status": "insufficient_data"}
-
+    def signals(df: pd.DataFrame) -> pd.Series:
         rsi = calculate_rsi(df["close"], 14)
-        mid, upper, lower = calculate_bollinger_bands(df["close"], 20, 2.0)
-        atr = calculate_atr(df, 14)
-
+        _mid, upper, lower = calculate_bollinger_bands(df["close"], 20, 2.0)
         signals = pd.Series(0, index=df.index)
-        
-        # Long when price touches lower band and RSI < 35, then crosses back up
-        long_cond = (df["low"] <= lower) & (rsi < 35) & (df["close"] > df["open"])
-        short_cond = (df["high"] >= upper) & (rsi > 65) & (df["close"] < df["open"])
-
-        signals[long_cond] = 1
-        signals[short_cond] = -1
-
-        backtest = simulate_backtest(df, signals, rr_ratio=1.5, atr_multiplier=1.2, cost_pct=cost_pct)
-
-        last_close = float(df["close"].iloc[-1])
-        last_atr = float(atr.iloc[-1])
-        current_sig = "NEUTRAL"
-        setup = None
-
-        # Live signal uses the same rule the backtest tested (no extra looser trigger).
-        sig, ago = live_signal(signals)
-        if sig == 1:
-            current_sig = "BUY"
-            setup = make_setup("BUY", last_close, last_atr, 1.2, 1.5)
-        elif sig == -1:
-            current_sig = "SELL"
-            setup = make_setup("SELL", last_close, last_atr, 1.2, 1.5)
-        if setup:
-            setup["bars_since_signal"] = ago
-
-        return {
-            "strategy_id": "rsi_bollinger",
-            "name": RSIDivergenceBollingerStrategy.name,
-            "description": RSIDivergenceBollingerStrategy.description,
-            "signal": current_sig,
-            "setup": setup,
-            "backtest": backtest
-        }
+        signals[(df["low"] <= lower) & (rsi < 35) & (df["close"] > df["open"])] = 1
+        signals[(df["high"] >= upper) & (rsi > 65) & (df["close"] < df["open"])] = -1
+        return signals
 
 
-class MACDMomentumStrategy:
-    """Momentum expansion: MACD crossover above/below zero-line."""
+class MACDMomentumStrategy(BaseStrategy):
+    """Momentum expansion: MACD crossover."""
+    strategy_id = "macd_momentum"
     name = "MACD Momentum Expansion"
     description = "Catches high-velocity momentum shifts where the MACD line crosses the signal line with expanding histogram."
+    MIN_BARS = 35
+    DEFAULT_PARAMS = {"rr_ratio": 1.6, "atr_multiplier": 1.5}
 
     @staticmethod
-    def run(df: pd.DataFrame, cost_pct: float = 0.0) -> Dict[str, Any]:
-        if len(df) < 35:
-            return {"status": "insufficient_data"}
-
-        macd, signal, hist = calculate_macd(df["close"])
-        atr = calculate_atr(df, 14)
-
+    def signals(df: pd.DataFrame) -> pd.Series:
+        macd, signal, _hist = calculate_macd(df["close"])
         signals = pd.Series(0, index=df.index)
-        
-        # Bull cross: MACD crosses above signal
-        bull_cross = (macd > signal) & (macd.shift(1) <= signal.shift(1))
-        bear_cross = (macd < signal) & (macd.shift(1) >= signal.shift(1))
-
-        signals[bull_cross] = 1
-        signals[bear_cross] = -1
-
-        backtest = simulate_backtest(df, signals, rr_ratio=1.6, atr_multiplier=1.5, cost_pct=cost_pct)
-
-        last_close = float(df["close"].iloc[-1])
-        last_atr = float(atr.iloc[-1])
-        current_sig = "NEUTRAL"
-        setup = None
-
-        # Live signal = the crossover the backtest tested, on the last finished candle.
-        # (Previously any growing histogram counted, which fired far more often than tested.)
-        sig, ago = live_signal(signals)
-        if sig == 1:
-            current_sig = "BUY"
-            setup = make_setup("BUY", last_close, last_atr, 1.5, 1.6)
-        elif sig == -1:
-            current_sig = "SELL"
-            setup = make_setup("SELL", last_close, last_atr, 1.5, 1.6)
-        if setup:
-            setup["bars_since_signal"] = ago
-
-        return {
-            "strategy_id": "macd_momentum",
-            "name": MACDMomentumStrategy.name,
-            "description": MACDMomentumStrategy.description,
-            "signal": current_sig,
-            "setup": setup,
-            "backtest": backtest
-        }
+        signals[(macd > signal) & (macd.shift(1) <= signal.shift(1))] = 1
+        signals[(macd < signal) & (macd.shift(1) >= signal.shift(1))] = -1
+        return signals
 
 
-class SmartMoneyLiquiditySweepStrategy:
-    """Order Flow: Sweeps of 20-bar High/Low followed by rejection pin bar."""
+class SmartMoneyLiquiditySweepStrategy(BaseStrategy):
+    """Order Flow: Sweeps of 20-bar High/Low followed by a close back inside."""
+    strategy_id = "liquidity_sweep"
     name = "Smart Money Liquidity Sweep"
     description = "Detects institutional stop-runs: price sweeps key swing highs/lows then closes aggressively back inside the range."
+    MIN_BARS = 30
+    DEFAULT_PARAMS = {"rr_ratio": 2.0, "atr_multiplier": 1.2}
 
     @staticmethod
-    def run(df: pd.DataFrame, cost_pct: float = 0.0) -> Dict[str, Any]:
-        if len(df) < 30:
-            return {"status": "insufficient_data"}
-
+    def signals(df: pd.DataFrame) -> pd.Series:
         swing_high = df["high"].rolling(20).max().shift(1)
         swing_low = df["low"].rolling(20).min().shift(1)
-        atr = calculate_atr(df, 14)
-
         signals = pd.Series(0, index=df.index)
-        
-        # Bullish sweep: Low broke swing low, but Close rallied back above swing low (fakeout/sweep)
-        bull_sweep = (df["low"] < swing_low) & (df["close"] > swing_low) & (df["close"] > df["open"])
-        bear_sweep = (df["high"] > swing_high) & (df["close"] < swing_high) & (df["close"] < df["open"])
-
-        signals[bull_sweep] = 1
-        signals[bear_sweep] = -1
-
-        backtest = simulate_backtest(df, signals, rr_ratio=2.0, atr_multiplier=1.2, cost_pct=cost_pct)
-
-        last_close = float(df["close"].iloc[-1])
-        last_atr = float(atr.iloc[-1])
-        current_sig = "NEUTRAL"
-        setup = None
-
-        sig, ago = live_signal(signals)
-        if sig == 1:
-            current_sig = "BUY"
-            setup = make_setup("BUY", last_close, last_atr, 1.2, 2.0)
-        elif sig == -1:
-            current_sig = "SELL"
-            setup = make_setup("SELL", last_close, last_atr, 1.2, 2.0)
-        if setup:
-            setup["bars_since_signal"] = ago
-
-        return {
-            "strategy_id": "liquidity_sweep",
-            "name": SmartMoneyLiquiditySweepStrategy.name,
-            "description": SmartMoneyLiquiditySweepStrategy.description,
-            "signal": current_sig,
-            "setup": setup,
-            "backtest": backtest
-        }
+        signals[(df["low"] < swing_low) & (df["close"] > swing_low) & (df["close"] > df["open"])] = 1
+        signals[(df["high"] > swing_high) & (df["close"] < swing_high) & (df["close"] < df["open"])] = -1
+        return signals
 
 
 ALL_STRATEGIES = [
@@ -516,3 +449,4 @@ ALL_STRATEGIES = [
     MACDMomentumStrategy,
     SmartMoneyLiquiditySweepStrategy
 ]
+STRATEGIES_BY_ID = {S.strategy_id: S for S in ALL_STRATEGIES}

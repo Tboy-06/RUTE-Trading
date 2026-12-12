@@ -104,8 +104,15 @@ def scan_asset(symbol: str, asset_info: Dict[str, Any], interval: str = "1h", in
     total_strategies = 0
     win_rates = []
 
-    for Strat in ALL_STRATEGIES:
-        res = Strat.run(df, cost_pct=cost_pct)
+    import custom_strategy
+    import strategy_tuning
+    for Strat in list(ALL_STRATEGIES) + custom_strategy.load_all():
+        try:
+            params = strategy_tuning.get_params(symbol, Strat.strategy_id)
+            res = Strat.run(df, cost_pct=cost_pct, params=params)
+        except Exception as e:  # one broken strategy must not stop the market's scan
+            logger.warning(f"{Strat.strategy_id} failed on {symbol}: {e}")
+            continue
         if "backtest" not in res:
             continue
         strategy_results.append(res)
@@ -138,6 +145,7 @@ def scan_asset(symbol: str, asset_info: Dict[str, Any], interval: str = "1h", in
             **_rebase_setup(best["setup"], live_price),
             "strategy_name": best["name"],
             "strategy_id": best["strategy_id"],
+            "tuned": bool(best.get("tuned")),
             **{k: bt.get(k) for k in BACKTEST_KEYS},
         }
 
@@ -211,6 +219,7 @@ def build_top_setup(res: Dict[str, Any]) -> Optional[Dict[str, Any]]:
         "bars_since_signal": setup.get("bars_since_signal"),
         "strategy": setup["strategy_name"],
         "strategy_id": setup["strategy_id"],
+        "tuned": bool(setup.get("tuned")),
         "win_rate": setup.get("win_rate", 0.0),
         "loss_rate": setup.get("loss_rate", 0.0),
         "profit_factor": setup.get("profit_factor", 0.0),
