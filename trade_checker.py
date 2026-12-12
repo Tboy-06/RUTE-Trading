@@ -378,9 +378,7 @@ CHECKS: List[Callable[[CheckContext], Optional[Dict[str, str]]]] = [
 def find_listed_setup(symbol: str, strategy_id: Optional[str], action: Optional[str]) -> Optional[Dict[str, Any]]:
     """Trades are only taken from setups the scanner is currently listing (never from client-sent numbers)."""
     import scanner
-    with scanner._SCAN_LOCK:
-        setups = list(scanner._LATEST_SCAN.get("top_setups") or [])
-    for s in setups:
+    for s in scanner.all_listed_setups():   # every candle size, newest scan first
         if s["symbol"] == symbol and (not strategy_id or s.get("strategy_id") == strategy_id) \
                 and (not action or s["action"] == action):
             return dict(s)

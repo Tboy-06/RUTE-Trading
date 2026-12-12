@@ -30,8 +30,10 @@ CACHE_TTL_SECONDS = 45  # default cache
 CACHE_TTL_BY_INTERVAL = {"1m": 15, "5m": 30, "15m": 60, "30m": 120, "1h": 300, "2h": 300, "4h": 600, "1d": 1800}
 
 
-def _fetch_direct_yahoo(symbol: str, interval: str = "1h", range_period: str = "1mo") -> Optional[pd.DataFrame]:
-    """Fetches real raw candles directly from Yahoo Finance v8 chart JSON API."""
+def _fetch_direct_yahoo(symbol: str, interval: str = "1h", range_period: str = "1mo",
+                        min_rows: int = 11) -> Optional[pd.DataFrame]:
+    """Fetches real raw candles directly from Yahoo Finance v8 chart JSON API.
+    Answers shorter than min_rows count as failed (history needs many candles, the live chart a few)."""
     try:
         url = f"https://query1.finance.yahoo.com/v8/finance/chart/{symbol}?interval={interval}&range={range_period}"
         headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"}
@@ -65,7 +67,7 @@ def _fetch_direct_yahoo(symbol: str, interval: str = "1h", range_period: str = "
             for col in ["open", "high", "low", "close", "volume"]:
                 df[col] = df[col].astype(float)
 
-            return df if len(df) > 10 else None
+            return df if len(df) >= min_rows else None
     except Exception as e:
         logger.warning(f"Direct Yahoo fetch failed for {symbol}: {e}")
     return None
@@ -85,8 +87,14 @@ def bars_for_period(interval: str, period: str) -> int:
     return max(50, int(days * 86400 / secs))
 
 
+# Pairs Binance answered "Invalid symbol" for (Kaspa, custom coins): asking again only wastes a request.
+_NOT_ON_BINANCE: set = set()
+
+
 def _fetch_from_binance(binance_symbol: str, interval: str = "1h", bars: int = 250) -> Optional[pd.DataFrame]:
     """Fetches crypto OHLCV bars from the Binance public API, paging back for long histories."""
+    if binance_symbol in _NOT_ON_BINANCE:
+        return None
     bi_interval = interval if interval in INTERVAL_SECONDS else "1h"   # Binance names them the same way
     bars = max(1, min(int(bars), 5000))
     frames: List[pd.DataFrame] = []
@@ -100,6 +108,8 @@ def _fetch_from_binance(binance_symbol: str, interval: str = "1h", bars: int = 2
                 url += f"&endTime={end_time}"
             resp = requests.get(url, timeout=6)
             if resp.status_code != 200:
+                if resp.status_code == 400 and _invalid_symbol(resp):
+                    _NOT_ON_BINANCE.add(binance_symbol)
                 break
             data = resp.json()
             if not data:
@@ -125,6 +135,13 @@ def _fetch_from_binance(binance_symbol: str, interval: str = "1h", bars: int = 2
     for col in ["open", "high", "low", "close", "volume"]:
         df[col] = df[col].astype(float)
     return df[["timestamp", "open", "high", "low", "close", "volume"]]
+
+
+def _invalid_symbol(resp) -> bool:
+    try:
+        return resp.json().get("code") == -1121
+    except Exception:
+        return False
 
 
 def resample_ohlcv(df: pd.DataFrame, rule: str) -> pd.DataFrame:
@@ -263,7 +280,8 @@ def get_recent_candles(symbol: str, interval: str, bars: int = 3) -> pd.DataFram
         df = _fetch_from_binance(binance_sym, interval=interval, bars=bars)
     if df is None or len(df) == 0:
         yahoo_interval = "1h" if interval in YAHOO_BUILT_FROM_1H else interval
-        df = _fetch_direct_yahoo(symbol, interval=yahoo_interval, range_period=_RECENT_YAHOO_RANGE.get(interval, "5d"))
+        df = _fetch_direct_yahoo(symbol, interval=yahoo_interval, range_period=_RECENT_YAHOO_RANGE.get(interval, "5d"),
+                                 min_rows=1)
         if df is not None and interval in YAHOO_BUILT_FROM_1H:
             df = resample_ohlcv(df, interval)
     if df is None or len(df) == 0:
@@ -303,7 +321,7 @@ def get_live_price(symbol: str) -> float:
 
     price = 0.0
     bsym = _binance_symbol_for(symbol)
-    if bsym:
+    if bsym and bsym not in _NOT_ON_BINANCE:
         try:
             r = requests.get(f"https://api.binance.com/api/v3/ticker/price?symbol={bsym}", timeout=5)
             if r.status_code == 200:
@@ -311,7 +329,7 @@ def get_live_price(symbol: str) -> float:
         except Exception as e:
             logger.warning(f"Binance live price failed for {bsym}: {e}")
     if price <= 0:
-        df = _fetch_direct_yahoo(symbol, interval="1m", range_period="1d")
+        df = _fetch_direct_yahoo(symbol, interval="1m", range_period="1d", min_rows=1)
         if df is not None and len(df) > 0:
             price = float(df["close"].iloc[-1])
     if price <= 0:

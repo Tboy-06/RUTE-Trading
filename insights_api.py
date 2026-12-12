@@ -63,8 +63,8 @@ def chart(symbol: str, interval: str = "1h", user=Depends(current_user)):
     step = INTERVAL_SECONDS[interval]
 
     import scanner
-    with scanner._SCAN_LOCK:
-        listed = [s for s in scanner._LATEST_SCAN.get("top_setups") or [] if s.get("symbol") == symbol]
+    listed = [s for s in scanner.all_listed_setups() if s.get("symbol") == symbol]
+    listed.sort(key=lambda s: s.get("interval") != interval)   # same candle size first
     setup = None
     if listed:
         s = listed[0]

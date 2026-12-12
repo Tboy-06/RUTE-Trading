@@ -107,3 +107,43 @@ def test_recent_candles_are_cached_briefly(monkeypatch):
     b = market_data.get_recent_candles("BTC-USD", "1m", bars=3)
     assert len(a) == 3 and len(b) == 3
     assert len(calls) == 1          # second call within a few seconds comes from the cache
+
+
+class _YahooResp:
+    """A Yahoo chart answer with n daily candles."""
+    status_code = 200
+
+    def __init__(self, n):
+        self.n = n
+
+    def json(self):
+        ts = [1_765_000_000 + i * 86400 for i in range(self.n)]
+        q = {k: [100.0 + i for i in range(self.n)] for k in ("open", "high", "low", "close")}
+        q["volume"] = [1000] * self.n
+        return {"chart": {"result": [{"timestamp": ts, "indicators": {"quote": [q]}}]}}
+
+
+def test_daily_live_candles_work_for_stocks(monkeypatch):
+    """A 5 day range holds only 5 daily candles; the live chart still needs them."""
+    import market_data
+    monkeypatch.setattr(market_data, "_CACHE", {})
+    monkeypatch.setattr(market_data.requests, "get", lambda url, headers=None, timeout=6: _YahooResp(5))
+    df = market_data.get_recent_candles("AAPL", "1d", bars=3)
+    assert len(df) == 3
+    assert list(df["close"]) == [102.0, 103.0, 104.0]
+
+
+def test_binance_is_not_asked_again_for_a_pair_it_does_not_list(monkeypatch):
+    import market_data
+    calls = []
+
+    class Bad:
+        status_code = 400
+
+        def json(self):
+            return {"code": -1121, "msg": "Invalid symbol."}
+    monkeypatch.setattr(market_data, "_NOT_ON_BINANCE", set())
+    monkeypatch.setattr(market_data.requests, "get", lambda url, timeout=6: calls.append(url) or Bad())
+    assert market_data._fetch_from_binance("KASUSDT", "1h", 50) is None
+    assert market_data._fetch_from_binance("KASUSDT", "1h", 50) is None
+    assert len(calls) == 1

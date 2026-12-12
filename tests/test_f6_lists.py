@@ -74,7 +74,7 @@ def test_settings_validation():
 @pytest.fixture()
 def client(monkeypatch):
     import server
-    monkeypatch.setattr(server, "get_latest_scan", lambda: {"top_setups": [{"symbol": "AAA"}, {"symbol": "BBB"}]})
+    monkeypatch.setattr(server, "get_latest_scan", lambda *a, **k: {"top_setups": [{"symbol": "AAA"}, {"symbol": "BBB"}]})
     c = TestClient(server.app)
     name = "f6" + uuid.uuid4().hex[:8]
     c.uid = rute_db.create_user(name, auth.hash_password(PW))
@@ -103,3 +103,10 @@ def test_lists_api_and_scan(client):
 def test_lists_api_rejects_bad_input(client):
     assert client.post("/api/lists", json={"list": "other", "symbol": "AAA", "on": True}, headers=H).status_code == 400
     assert client.post("/api/lists", json={"list": "watchlist", "symbol": "a b", "on": True}, headers=H).status_code == 400
+
+
+def test_scan_rejects_unknown_candle_size(client):
+    assert client.get("/api/scan?interval=7m").status_code == 400
+    assert client.get("/api/scan/force?interval=7m").status_code == 400
+    assert client.get("/api/asset/AAA?interval=7m").status_code == 400
+    assert client.get("/api/scan/custom?symbol=AAA&interval=7m").status_code == 400

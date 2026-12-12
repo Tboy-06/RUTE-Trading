@@ -613,14 +613,17 @@
       btn.disabled = true;
       document.getElementById('ctxScan').textContent = 'Scanning';
       try {
-        const url = force ? `/api/scan/force?interval=${currentInterval}` : `/api/scan?interval=${currentInterval}`;
+        const iv = currentInterval;
+        const url = force ? `/api/scan/force?interval=${iv}` : `/api/scan?interval=${iv}`;
         const res = await fetch(url);
         if (!res.ok) throw new Error(`Scan failed (${res.status})`);
+        const data = await res.json();
+        if (iv !== currentInterval) return;   // the candle size changed while this was loading
         const prev = scanData && scanData.top_setups ? scanData.top_setups.length : 0;
-        scanData = await res.json();
+        scanData = data;
         renderAll();
-        refreshAnalysis();
-        countdown = SCAN_EVERY;
+        if (!data.pending) refreshAnalysis();
+        countdown = data.pending ? 5 : SCAN_EVERY;   // a waiting scan is checked again soon
         if (soundEnabled && scanData.top_setups && scanData.top_setups.length > prev && prev > 0) playChime();
       } catch (e) {
         showToast(e.message || 'Scan failed');
@@ -657,6 +660,7 @@
       const el = document.getElementById('ctxScan');
       if (scanning) { el.textContent = 'Scanning'; return; }
       if (!scanData) { el.textContent = 'Waiting for the first scan'; return; }
+      if (scanData.pending) { el.textContent = `Queued: ${labelInterval(scanData.interval)} scan starts when the current one ends`; return; }
       el.textContent = `Scanned ${timeOf(scanData.timestamp)} · next in ${countdown}s`;
     }
 
@@ -776,6 +780,13 @@
       const setups = scanData.top_setups || [];
       if (window.RUTE && RUTE.insights) RUTE.insights.renderListsBar(scanData);
 
+      if (scanData.pending) {
+        box.innerHTML = `<div class="card empty-card" style="grid-column: 1 / -1">
+            <h2>Scanning ${esc(labelInterval(scanData.interval))} candles</h2>
+            <p>Another scan is still running. This one starts as soon as it ends, usually within a minute or two. The page updates by itself.</p>
+          </div>`;
+        return;
+      }
       if (!setups.length) {
         box.innerHTML = `<div class="card empty-card" style="grid-column: 1 / -1">
             <h2>No setups right now</h2>

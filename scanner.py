@@ -41,6 +41,10 @@ _LATEST_SCAN: Dict[str, Any] = {
     "market_summary": {},
     "all_results": []
 }
+# The latest scan for each candle size. _LATEST_SCAN above is whichever was published last.
+_SCANS: Dict[str, Dict[str, Any]] = {}
+_QUEUED: set = set()        # candle sizes waiting for the running scan to finish
+_RUNNING: Dict[str, Any] = {"interval": None}
 
 BACKTEST_KEYS = ("win_rate", "loss_rate", "profit_factor", "total_trades", "max_drawdown_pct",
                  "avg_r", "total_r", "max_drawdown_r", "proven")
@@ -286,24 +290,69 @@ def _journal_round(all_results: List[Dict[str, Any]], setups: List[Dict[str, Any
         logger.error(f"Error updating trade journal: {e}")
 
 
+def _pending(interval: str) -> Dict[str, Any]:
+    """What a caller gets while its candle size waits for another scan to finish."""
+    return {"timestamp": 0, "interval": interval, "pending": True, "scan_complete": False,
+            "top_setups": [], "all_results": [], "total_assets_scanned": 0,
+            "total_catalog_size": sum(len(a) for a in WATCHLIST.values()),
+            "min_backtest_trades": MIN_BACKTEST_TRADES}
+
+
+def _cached(interval: str) -> Optional[Dict[str, Any]]:
+    with _SCAN_LOCK:
+        snap = _SCANS.get(interval)
+        return dict(snap) if snap else None
+
+
+def _queue(interval: str) -> None:
+    """Runs a scan of this candle size as soon as the one in progress is done."""
+    with _SCAN_LOCK:
+        if interval in _QUEUED:
+            return
+        _QUEUED.add(interval)
+
+    def _wait_and_run():
+        try:
+            deadline = time.time() + 900
+            while time.time() < deadline:
+                if _start_scan(interval) is not None:
+                    return
+                time.sleep(0.5)
+        except Exception as e:
+            logger.error(f"Queued {interval} scan failed: {e}")
+        finally:
+            with _SCAN_LOCK:
+                _QUEUED.discard(interval)
+    threading.Thread(target=_wait_and_run, daemon=True).start()
+
+
 def run_full_scan(interval: str = "1h") -> Dict[str, Any]:
     """
     Tiered Market Scanner:
     1. Scans core priority assets immediately for a fast first response.
     2. Scans the rest of the catalog in a background thread pool.
-    Only one full scan runs at a time; a second request returns the latest results.
+    Only one full scan runs at a time. While another runs, this returns the last scan of the
+    same candle size, or a "pending" answer, and queues a fresh scan for when it is done.
+    It never returns another candle size's setups.
     """
-    if not _RUN_LOCK.acquire(blocking=False):
-        # A scan is already running. If nothing has been published yet (first start),
-        # wait for its first results instead of returning an empty list.
+    out = _start_scan(interval)
+    if out is not None:
+        return out
+    if _RUNNING["interval"] == interval:
+        # A scan of this size is already running: wait for its first results on a cold start.
         deadline = time.time() + 120
-        while time.time() < deadline:
-            with _SCAN_LOCK:
-                if _LATEST_SCAN.get("timestamp"):
-                    return dict(_LATEST_SCAN)
-            time.sleep(0.5)
-        with _SCAN_LOCK:
-            return dict(_LATEST_SCAN)
+        while time.time() < deadline and _cached(interval) is None and _RUNNING["interval"] == interval:
+            time.sleep(0.25)
+    else:
+        _queue(interval)
+    return _cached(interval) or _pending(interval)
+
+
+def _start_scan(interval: str) -> Optional[Dict[str, Any]]:
+    """Runs a full scan if none is running. Returns None when another scan holds the lock."""
+    if not _RUN_LOCK.acquire(blocking=False):
+        return None
+    _RUNNING["interval"] = interval
 
     start_time = time.time()
     all_results: List[Dict[str, Any]] = []
@@ -347,7 +396,7 @@ def run_full_scan(interval: str = "1h") -> Dict[str, Any]:
             snapshot_top = list(top_setups)
             snapshot_all = list(all_results)
         with _SCAN_LOCK:
-            _LATEST_SCAN = {
+            _SCANS[interval] = _LATEST_SCAN = {
                 "timestamp": int(time.time()),
                 "interval": interval,
                 "scan_duration_sec": round(time.time() - start_time, 2),
@@ -375,6 +424,7 @@ def run_full_scan(interval: str = "1h") -> Dict[str, Any]:
         _publish(final=not extended_assets)
         _journal_round(all_results, top_setups, ctx)
     except Exception:
+        _RUNNING["interval"] = None
         _RUN_LOCK.release()
         raise
 
@@ -397,40 +447,33 @@ def run_full_scan(interval: str = "1h") -> Dict[str, Any]:
             _publish(final=True)
             _journal_round(all_results, top_setups, ctx)
         finally:
+            _RUNNING["interval"] = None
             _RUN_LOCK.release()
 
     threading.Thread(target=_bg_extended_worker, daemon=True).start()
 
     with _SCAN_LOCK:
-        return dict(_LATEST_SCAN)
+        return dict(_SCANS[interval])
 
 
-_IS_SCANNING = False
-
-
-def get_latest_scan() -> Dict[str, Any]:
+def get_latest_scan(interval: str = "1h", max_age: int = 60) -> Dict[str, Any]:
     """
-    Fast non-blocking scan provider.
-    Returns the cached scan immediately; refreshes in the background when older than 60s.
+    Fast non-blocking scan provider for one candle size.
+    Returns the cached scan immediately and refreshes it in the background when older than max_age.
     """
-    global _LATEST_SCAN, _IS_SCANNING
-    now = time.time()
+    snap = _cached(interval)
+    if snap is None:
+        return run_full_scan(interval)
+    if time.time() - snap.get("timestamp", 0) > max_age and _RUNNING["interval"] != interval:
+        _queue(interval)
+    return snap
+
+
+def all_listed_setups() -> List[Dict[str, Any]]:
+    """Every listed setup across candle sizes, newest scan first."""
     with _SCAN_LOCK:
-        has_data = bool(_LATEST_SCAN.get("all_results"))
-        is_stale = (now - _LATEST_SCAN.get("timestamp", 0)) > 60
-
-    if has_data:
-        if is_stale and not _IS_SCANNING:
-            _IS_SCANNING = True
-
-            def _bg_scan():
-                global _IS_SCANNING
-                try:
-                    run_full_scan()
-                finally:
-                    _IS_SCANNING = False
-            threading.Thread(target=_bg_scan, daemon=True).start()
-        with _SCAN_LOCK:
-            return dict(_LATEST_SCAN)
-
-    return run_full_scan()
+        scans = list(_SCANS.values())
+        if not any(sc is _LATEST_SCAN for sc in scans):
+            scans.append(_LATEST_SCAN)
+        scans.sort(key=lambda x: x.get("timestamp", 0), reverse=True)
+        return [dict(st) for sc in scans for st in (sc.get("top_setups") or [])]

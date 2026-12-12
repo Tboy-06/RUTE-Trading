@@ -8,7 +8,7 @@ import os
 import socket
 import logging
 from typing import Optional
-from fastapi import Depends, FastAPI, Query, WebSocket, WebSocketDisconnect
+from fastapi import Depends, FastAPI, HTTPException, Query, WebSocket, WebSocketDisconnect
 
 import rute_db
 from deps import current_user
@@ -166,12 +166,19 @@ def get_connect_manifest():
     return RuteConnect.get_connection_manifest(port=8080)
 
 
+def _scan_interval(interval: str) -> str:
+    from rute_config import HISTORY_PERIOD
+    if interval not in HISTORY_PERIOD:
+        raise HTTPException(400, f"Candle size must be one of: {', '.join(HISTORY_PERIOD)}")
+    return interval
+
+
 @app.get("/api/scan")
 def get_scan(interval: str = Query("1h", description="Candle interval (15m, 1h, 4h, 1d)"),
              user=Depends(current_user)):
     """Ranked setups across all markets, with your hidden markets removed and starred ones first."""
     import user_lists
-    scan = get_latest_scan() if interval == "1h" else run_full_scan(interval=interval)
+    scan = get_latest_scan(_scan_interval(interval))
     return user_lists.personalise(scan, rute_db.get_settings(user["id"]))
 
 
@@ -179,7 +186,7 @@ def get_scan(interval: str = Query("1h", description="Candle interval (15m, 1h, 
 def force_scan(interval: str = Query("1h"), user=Depends(current_user)):
     """Forces an instant fresh market rescan."""
     import user_lists
-    return user_lists.personalise(run_full_scan(interval=interval), rute_db.get_settings(user["id"]))
+    return user_lists.personalise(run_full_scan(interval=_scan_interval(interval)), rute_db.get_settings(user["id"]))
 
 
 @app.get("/api/asset/{symbol}")
@@ -198,7 +205,7 @@ def get_asset_detail(symbol: str, interval: str = Query("1h")):
     if not found_info:
         found_info = {"symbol": clean_sym.upper(), "name": clean_sym.upper(), "type": "custom"}
         
-    return scan_asset(clean_sym, found_info, interval=interval, include_candles=True)
+    return scan_asset(clean_sym, found_info, interval=_scan_interval(interval), include_candles=True)
 
 
 # -------------------------------------------------------------
@@ -257,7 +264,7 @@ def api_scan_custom(symbol: str = Query(..., description="Any global ticker, e.g
     """Scans and backtests any arbitrary market ticker on-the-fly without hardcoding."""
     clean_sym = symbol.strip().upper()
     info = {"symbol": clean_sym, "name": clean_sym, "type": "custom"}
-    return scan_asset(clean_sym, info, interval=interval, include_candles=True)
+    return scan_asset(clean_sym, info, interval=_scan_interval(interval), include_candles=True)
 
 
 # Mount static directory for frontend
