@@ -94,3 +94,46 @@ def chart(symbol: str, interval: str = "1h", user=Depends(current_user)):
     markers.sort(key=lambda m: m["time"])
     return {"symbol": symbol, "interval": interval, "candles": candles, "setup": setup,
             "positions": positions, "markers": markers}
+
+
+# ---------------------------------------------------------------
+# Performance (feature 5)
+# ---------------------------------------------------------------
+
+def _closed_trades(user_id: int, broker: str) -> List[Dict[str, Any]]:
+    conn = rute_db.connect()
+    sql = "SELECT * FROM positions WHERE user_id = ? AND status = 'CLOSED'"
+    args: list = [user_id]
+    if broker != "all":
+        sql += " AND broker = ?"
+        args.append(broker)
+    rows = [dict(r) for r in conn.execute(sql + " ORDER BY closed_at", args).fetchall()]
+    conn.close()
+    return rows
+
+
+def _broker_param(broker: str) -> str:
+    if broker not in ("paper", "all", "alpaca_paper", "binance_testnet", "mt5_demo"):
+        raise HTTPException(400, "unknown broker")
+    return broker
+
+
+@router.get("/performance")
+def performance_summary(broker: str = "paper", user=Depends(current_user)):
+    import paper_engine
+    import performance
+    acct = paper_engine.ensure_account(user["id"])
+    out = performance.summarise(_closed_trades(user["id"], _broker_param(broker)), acct["starting_balance"])
+    out.update(broker=broker, currency="USD", ngn_rate=performance.ngn_rate())
+    return out
+
+
+@router.get("/performance/export.csv")
+def performance_csv(broker: str = "all", user=Depends(current_user)):
+    from datetime import datetime, timezone
+    from fastapi.responses import Response
+    import performance
+    body = performance.to_csv(_closed_trades(user["id"], _broker_param(broker)))
+    name = f"rute-trades-{datetime.now(timezone.utc).strftime('%Y%m%d')}.csv"
+    return Response(content=body, media_type="text/csv; charset=utf-8",
+                    headers={"Content-Disposition": f'attachment; filename="{name}"', "Cache-Control": "no-store"})

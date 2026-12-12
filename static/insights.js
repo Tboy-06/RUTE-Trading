@@ -349,6 +349,124 @@
     };
   }
 
+  // =====================================================================
+  // Performance (Paper tab)
+  // =====================================================================
+  let perfCurrency = localStorage.getItem('rute.perfCurrency') === 'NGN' ? 'NGN' : 'USD';
+  let perfData = null;
+  let perfChart = null;
+
+  function amount(usd, rate) {
+    if (usd === null || usd === undefined || isNaN(usd)) return '--';
+    const ngn = perfCurrency === 'NGN' && rate;
+    const v = ngn ? usd * rate : usd;
+    const txt = Math.abs(v).toLocaleString(undefined, { minimumFractionDigits: ngn ? 0 : 2, maximumFractionDigits: ngn ? 0 : 2 });
+    return `${v < 0 ? '-' : ''}${ngn ? '₦' : '$'}${txt}`;
+  }
+
+  function groupTable(id, caption, rows, rate) {
+    if (!rows.length) return '';
+    return `<div tabindex="0" role="region" aria-labelledby="${id}" class="overflow-x-auto"><table class="w-full mono">
+      <caption id="${id}" class="text-left text-slate-400 pb-1">${esc(caption)}</caption>
+      <thead class="text-slate-500 text-[10px] uppercase"><tr><th scope="col" class="text-left p-1.5">Name</th><th scope="col" class="p-1.5 text-right">Trades</th><th scope="col" class="p-1.5 text-right">Win rate</th><th scope="col" class="p-1.5 text-right">Avg</th><th scope="col" class="p-1.5 text-right">Result</th></tr></thead><tbody>
+      ${rows.map(g => `<tr class="border-t border-white/5"><th scope="row" class="text-left p-1.5 text-white font-normal">${esc(g.name)}</th>
+        <td class="p-1.5 text-right">${esc(g.trades)}</td><td class="p-1.5 text-right">${esc(g.win_rate)}%</td>
+        <td class="p-1.5 text-right ${rCls(g.avg_r)}">${rTxt(g.avg_r)}</td><td class="p-1.5 text-right ${rCls(g.pnl)}">${amount(g.pnl, rate)}</td></tr>`).join('')}
+      </tbody></table></div>`;
+  }
+
+  function renderPerf() {
+    const box = document.getElementById('perfContent');
+    if (!box || !perfData) return;
+    const d = perfData, t = d.totals, rate = d.ngn_rate;
+    const kpi = (label, val, c = 'text-white') => `<div class="bg-slate-950/60 rounded-xl p-3 border border-white/5"><span class="text-[10px] text-slate-400 uppercase tracking-wider">${label}</span><div class="text-lg font-black mono ${c}">${val}</div></div>`;
+    box.innerHTML = `
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <fieldset class="flex items-center gap-3"><legend class="sr-only">Show amounts in</legend>
+          <label class="inline-flex items-center gap-1"><input type="radio" name="perfCcy" value="USD" ${perfCurrency === 'USD' ? 'checked' : ''} class="accent-cyan-400">Dollars ($)</label>
+          <label class="inline-flex items-center gap-1"><input type="radio" name="perfCcy" value="NGN" ${perfCurrency === 'NGN' ? 'checked' : ''} ${rate ? '' : 'disabled'} class="accent-cyan-400">Naira (₦)</label>
+        </fieldset>
+        <div class="flex gap-2"><button type="button" class="${btnSoft}" data-act="perf-refresh">Refresh</button>
+          <a href="/api/performance/export.csv" download class="${btnMain}">Download all trades (CSV)</a></div>
+      </div>
+      ${t.trades ? `
+      <div class="grid grid-cols-2 md:grid-cols-6 gap-2 mb-3">
+        ${kpi('Closed trades', t.trades)}
+        ${kpi('Win rate', `${t.win_rate}%`)}
+        ${kpi('Average', rTxt(t.avg_r), rCls(t.avg_r))}
+        ${kpi('Result', amount(t.total_pnl, rate), rCls(t.total_pnl))}
+        ${kpi('Profit factor', t.profit_factor ?? '--')}
+        ${kpi('Worst drop', `${t.max_drawdown_pct}%`, t.max_drawdown_pct > 0 ? 'text-rose-300' : 'text-white')}
+      </div>
+      <div id="perfCurve" role="img" aria-label="Balance after each closed trade" class="h-52 w-full mb-3"></div>
+      <div class="grid md:grid-cols-2 gap-3">${groupTable('perfStratCap', 'By strategy', d.by_strategy, rate)}${groupTable('perfMktCap', 'By market type', d.by_market, rate)}</div>`
+      : '<p class="text-slate-500">No closed paper trades yet. Results appear here after your first trade closes.</p>'}
+      <p class="text-slate-500 mt-2">${rate ? `Naira amounts use today's rate (₦${rate.toLocaleString()} per $1) for every trade, not the rate on the day of each trade.` : 'Naira rate unavailable right now.'} Paper money only.</p>`;
+    if (t.trades) drawCurve(d.equity_curve, rate);
+  }
+
+  async function drawCurve(points, rate) {
+    const el = document.getElementById('perfCurve');
+    if (!el) return;
+    try {
+      await loadChartLib();
+      if (perfChart) { perfChart.remove(); perfChart = null; }
+      const L = window.LightweightCharts;
+      perfChart = L.createChart(el, {
+        autoSize: true,
+        layout: { background: { type: 'solid', color: 'transparent' }, textColor: '#94a3b8' },
+        grid: { vertLines: { visible: false }, horzLines: { color: 'rgba(255,255,255,0.04)' } },
+        rightPriceScale: { borderColor: 'rgba(255,255,255,0.1)' },
+        timeScale: { borderColor: 'rgba(255,255,255,0.1)', timeVisible: true },
+      });
+      const mult = perfCurrency === 'NGN' && rate ? rate : 1;
+      const area = perfChart.addSeries(L.AreaSeries, {
+        lineColor: '#22d3ee', topColor: 'rgba(34,211,238,0.25)', bottomColor: 'rgba(34,211,238,0)', lineWidth: 2,
+        priceFormat: { type: 'price', precision: mult > 1 ? 0 : 2, minMove: mult > 1 ? 1 : 0.01 },
+      });
+      area.setData(points.map(p => ({ time: p.time, value: p.equity * mult })));
+      area.createPriceLine({ price: points[0].equity * mult, color: '#64748b', lineWidth: 1, lineStyle: 2, axisLabelVisible: false, title: 'Start' });
+      perfChart.timeScale().fitContent();
+    } catch (e) { el.innerHTML = `<p class="text-rose-400 text-xs">${esc(e.message)}</p>`; }
+  }
+
+  async function loadPerf() {
+    const box = document.getElementById('perfContent');
+    if (!box) return;
+    try { perfData = await api('/api/performance'); renderPerf(); }
+    catch (e) { box.innerHTML = `<p class="text-rose-400 text-xs">${esc(e.message)}</p>`; }
+  }
+  RUTE.insights.loadPerf = loadPerf;
+
+  function ensurePerfCard() {
+    const paper = document.getElementById('paperContent');
+    if (!paper || document.getElementById('perfCard')) return;
+    const el = document.createElement('section');
+    el.id = 'perfCard';
+    el.className = 'glass-panel rounded-3xl p-4 text-xs';
+    el.setAttribute('aria-labelledby', 'perfTitle');
+    el.innerHTML = '<h3 id="perfTitle" class="text-sm font-black text-white mb-2">Performance</h3><div id="perfContent" class="text-slate-400">Loading...</div>';
+    paper.after(el);
+    loadPerf();
+  }
+
+  document.addEventListener('change', (e) => {
+    if (e.target.name === 'perfCcy') {
+      perfCurrency = e.target.value;
+      localStorage.setItem('rute.perfCurrency', perfCurrency);
+      renderPerf();
+    }
+  });
+  document.addEventListener('click', (e) => {
+    if (e.target.closest('[data-act="perf-refresh"]')) loadPerf();
+  });
+
+  const origLoadPaper = RUTE.loadPaper;
+  RUTE.loadPaper = async function () {
+    await origLoadPaper();
+    ensurePerfCard();
+  };
+
   // Load each panel when its tab opens.
   const origSwitch = window.switchTab;
   window.switchTab = function (tab) {
