@@ -341,8 +341,12 @@ def check_brain(c: CheckContext):
     return _r("brain", level, "RUTE brain", advice.get("message", ""))
 
 
+import protections  # noqa: E402  (feature 2: losing streak, cooldown, drawdown)
+
 CHECKS: List[Callable[[CheckContext], Optional[Dict[str, str]]]] = [
-    check_kill_switch, check_allowed_market, check_broker, check_market_open, check_daily_loss, check_max_positions,
+    check_kill_switch, check_allowed_market, check_broker, check_market_open, check_daily_loss,
+    protections.check_drawdown, protections.check_loss_streak, protections.check_symbol_cooldown,
+    check_max_positions,
     check_duplicate, check_stale, check_stop_side, check_stop_distance, check_target_side,
     check_entry_drift, check_rr, check_size, check_backtest, check_correlation, check_spread, check_news,
     check_brain,

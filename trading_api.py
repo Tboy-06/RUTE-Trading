@@ -41,6 +41,10 @@ _SETTING_RULES = {
     "max_entry_drift_r": (float, 0.1, 2.0),
     "auto_min_score": (float, -100.0, 1000.0),
     "auto_max_trades_per_day": (int, 0, 50),
+    "loss_streak_limit": (int, 0, 20),
+    "loss_streak_pause_hours": (float, 1.0, 168.0),
+    "symbol_cooldown_hours": (float, 0.0, 72.0),
+    "max_drawdown_pct": (float, 0.0, 90.0),
 }
 _BOOL_SETTINGS = {"trailing_enabled", "auto_mode", "auto_require_brain", "kill_switch"}
 _BROKERS = {"paper", "alpaca_paper", "binance_testnet", "mt5_demo"}

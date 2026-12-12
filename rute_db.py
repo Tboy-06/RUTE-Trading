@@ -34,6 +34,11 @@ DEFAULT_SETTINGS: Dict[str, Any] = {
     "auto_require_brain": False,
     "telegram_chat_id": "",
     "kill_switch": False,
+    # Protections (0 turns a rule off)
+    "loss_streak_limit": 3,          # pause after this many losing trades in a row
+    "loss_streak_pause_hours": 12.0,
+    "symbol_cooldown_hours": 4.0,    # no new trade on a market for this long after losing on it
+    "max_drawdown_pct": 15.0,        # stop when the paper account is this far below its best level
 }
 
 
