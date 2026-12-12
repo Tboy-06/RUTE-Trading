@@ -67,6 +67,8 @@ import broker_api
 app.include_router(broker_api.router)
 import lab_api
 app.include_router(lab_api.router)
+import insights_api
+app.include_router(insights_api.router)
 
 # Pages anyone may load (they contain no data; the data comes from the protected API).
 PUBLIC_PATHS = {"/login.html", "/auth.js", "/favicon.ico"}

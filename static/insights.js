@@ -242,6 +242,113 @@
     }
   });
 
+  // =====================================================================
+  // Candlestick chart (TradingView lightweight-charts 5.4.0, Apache-2.0)
+  // =====================================================================
+  const LWC_URL = 'https://unpkg.com/lightweight-charts@5.4.0/dist/lightweight-charts.standalone.production.js';
+  const LWC_SRI = 'sha384-oqMcaI4Wk8y8LxBb5ZeIshGgv++WObZxJFlX2Q4YR6G15wDLNptTLuNelkiGmQzX';
+  let lwcPromise = null;
+  function loadChartLib() {
+    if (window.LightweightCharts) return Promise.resolve();
+    if (!lwcPromise) {
+      lwcPromise = new Promise((resolve, reject) => {
+        const s = document.createElement('script');
+        s.src = LWC_URL;
+        s.integrity = LWC_SRI;          // refuses a changed file
+        s.crossOrigin = 'anonymous';
+        s.onload = resolve;
+        s.onerror = () => { lwcPromise = null; reject(new Error('The chart library did not load (no internet?).')); };
+        document.head.appendChild(s);
+      });
+    }
+    return lwcPromise;
+  }
+
+  const charts = new WeakMap();
+  async function drawChart(el, symbol, interval = '1h', lines = null) {
+    if (!el || !symbol) return;
+    el.innerHTML = '<p class="text-slate-500 p-3 text-xs">Loading chart...</p>';
+    const req = {};
+    el._chartReq = req;
+    try {
+      const [data] = await Promise.all([api(`/api/chart/${encodeURIComponent(symbol)}?interval=${encodeURIComponent(interval)}`), loadChartLib()]);
+      if (el._chartReq !== req) return;            // a newer chart was asked for meanwhile
+      const old = charts.get(el);
+      if (old) old.remove();
+      el.innerHTML = '';
+      if (!data.candles.length) { el.innerHTML = '<p class="text-slate-500 p-3 text-xs">No price history for this market.</p>'; return; }
+      const L = window.LightweightCharts;
+      const chart = L.createChart(el, {
+        autoSize: true,
+        layout: { background: { type: 'solid', color: 'transparent' }, textColor: '#94a3b8' },
+        grid: { vertLines: { color: 'rgba(255,255,255,0.04)' }, horzLines: { color: 'rgba(255,255,255,0.04)' } },
+        rightPriceScale: { borderColor: 'rgba(255,255,255,0.1)' },
+        timeScale: { borderColor: 'rgba(255,255,255,0.1)', timeVisible: interval !== '1d' },
+      });
+      // Enough decimals for the market: 1.08452 for forex, 0.1258 for cheap coins, 4321.50 for indices.
+      const last = data.candles[data.candles.length - 1].close;
+      const precision = last < 0.01 ? 8 : last < 10 ? 5 : last < 1000 ? 3 : 2;
+      const series = chart.addSeries(L.CandlestickSeries, {
+        upColor: '#34d399', downColor: '#fb7185', borderVisible: false, wickUpColor: '#34d399', wickDownColor: '#fb7185',
+        priceFormat: { type: 'price', precision, minMove: 1 / 10 ** precision },
+      });
+      series.setData(data.candles);
+      const line = (price, color, title, style = 2) => {
+        if (price === null || price === undefined || isNaN(price)) return;
+        series.createPriceLine({ price: Number(price), color, lineWidth: 1, lineStyle: style, axisLabelVisible: true, title });
+      };
+      const s = lines || data.setup;
+      if (s) { line(s.entry, '#22d3ee', 'Entry'); line(s.sl, '#fb7185', 'Stop'); line(s.tp1, '#34d399', 'Target'); }
+      (data.positions || []).forEach(p => { line(p.entry, '#e2e8f0', 'Your entry', 0); line(p.sl, '#f43f5e', 'Your stop', 0); line(p.tp, '#10b981', 'Your target', 0); });
+      if ((data.markers || []).length) L.createSeriesMarkers(series, data.markers);
+      chart.timeScale().fitContent();
+      charts.set(el, chart);
+      el.setAttribute('aria-label', `${symbol} ${interval} candles${s ? `, entry ${s.entry}, stop ${s.sl}, target ${s.tp1}` : ''}`);
+    } catch (e) {
+      el.innerHTML = `<p class="text-rose-400 p-3 text-xs">${esc(e.message)}</p>`;
+    }
+  }
+  RUTE.insights.drawChart = drawChart;
+
+  // Chart card at the top of the Lab tab for the market picked with "Analyze".
+  let labChart = { symbol: null, interval: '1h' };
+  function showLabChart(symbol) {
+    if (!symbol) return;
+    labChart.symbol = symbol;
+    const view = document.getElementById('viewLab');
+    if (!view) return;
+    let el = document.getElementById('labChartCard');
+    if (!el) {
+      el = document.createElement('section');
+      el.id = 'labChartCard';
+      el.className = 'glass-panel rounded-3xl p-4 text-xs mb-4';
+      el.setAttribute('aria-labelledby', 'labChartTitle');
+      view.prepend(el);
+    }
+    el.innerHTML = `<div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+        <h3 id="labChartTitle" class="text-sm font-black text-white">Price chart: ${esc(symbol)}</h3>
+        <fieldset class="flex gap-2"><legend class="sr-only">Candle size</legend>
+          ${['15m', '1h', '4h', '1d'].map(iv => `<label class="inline-flex items-center gap-1"><input type="radio" name="labChartIv" value="${iv}" ${iv === labChart.interval ? 'checked' : ''} class="accent-cyan-400">${iv}</label>`).join('')}
+        </fieldset></div>
+      <div id="labChartBox" role="img" class="h-80 w-full"></div>
+      <p class="text-slate-500 mt-1">Dashed lines: the listed setup. Solid lines: your open trade. Arrows and dots: your past entries and exits.</p>`;
+    drawChart(document.getElementById('labChartBox'), symbol, labChart.interval);
+  }
+  RUTE.insights.showLabChart = showLabChart;
+  document.addEventListener('change', (e) => {
+    if (e.target.name === 'labChartIv') { labChart.interval = e.target.value; showLabChart(labChart.symbol); }
+  });
+  if (typeof window.loadAssetForChart === 'function') {
+    const origLoadAsset = window.loadAssetForChart;
+    let latestAsset = null;
+    window.loadAssetForChart = async function (symbol) {
+      latestAsset = symbol;                        // a slower, older request must not replace a newer pick
+      const out = await origLoadAsset(symbol);
+      if (symbol === latestAsset) showLabChart(symbol);
+      return out;
+    };
+  }
+
   // Load each panel when its tab opens.
   const origSwitch = window.switchTab;
   window.switchTab = function (tab) {

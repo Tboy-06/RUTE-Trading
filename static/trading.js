@@ -82,6 +82,7 @@
         <div class="bg-rose-950/30 p-2 rounded-xl"><span class="text-[9px] text-rose-400 block">STOP</span><span class="text-rose-300 font-bold">${esc(Number(s.sl).toPrecision(6))}</span></div>
         <div class="bg-emerald-950/30 p-2 rounded-xl"><span class="text-[9px] text-emerald-400 block">TARGET</span><span class="text-emerald-300 font-bold">${esc(Number(s.tp1).toPrecision(6))}</span></div>
       </div>
+      <div id="tmChart" role="img" class="h-56 w-full rounded-xl overflow-hidden bg-slate-950/60 mb-2"></div>
       ${result.summary ? `<div class="text-[11px] mono mb-1"><span class="text-emerald-400">${result.summary.pass} passed</span> &bull; <span class="text-amber-400">${result.summary.warn} warnings</span> &bull; <span class="text-rose-400">${result.summary.block} blocking</span></div>` : ''}
       ${sizing.qty ? `<div class="text-slate-300 mono text-[11px] mb-2">Size: ${esc(sizing.qty)} units &bull; value ${money(sizing.notional)} &bull; risk ${money(sizing.risk_amount)}</div>` : ''}
       ${[...(result.checks || [])].sort((a, b) => ({ BLOCK: 0, WARN: 1, PASS: 2 }[a.level] - { BLOCK: 0, WARN: 1, PASS: 2 }[b.level])).map(c => `
@@ -90,6 +91,7 @@
           <div><div class="text-white font-bold">${esc(c.title)}</div><div class="text-slate-400">${esc(c.message)}</div></div>
         </div>`).join('')}
       <p class="text-[10px] text-slate-500 pt-1">Paper trading only. Not financial advice.</p>`;
+    if (RUTE.insights && s.symbol) RUTE.insights.drawChart(document.getElementById('tmChart'), s.symbol, s.interval || '1h', s);
 
     const footer = document.getElementById('tmFooter');
     if (!result.can_trade) {
