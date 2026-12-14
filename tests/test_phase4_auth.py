@@ -79,21 +79,24 @@ def test_api_needs_login(client):
     assert client.get("/login.html").status_code == 200
 
 
-def test_login_page_styles_load_without_login(client):
-    # The login page shares the app's stylesheet, so it must load before anyone logs in.
+def test_login_page_assets_load_without_login(client):
+    # The login page's script and styles are built into /assets/; they hold no data, so they load before login.
+    import re
     client.cookies.clear()
-    r = client.get("/rute.css")
-    assert r.status_code == 200
-    assert "text/css" in r.headers["content-type"]
-    # Other front-end files still need a login.
-    assert client.get("/trading.js").status_code == 401
+    assert client.get("/assets/not-there.js").status_code == 404      # public path: missing, not "log in"
+    page = client.get("/login.html")
+    assert page.status_code == 200
+    for src in re.findall(r'(?:src|href)="(/assets/[^"]+)"', page.text):
+        assert client.get(src).status_code == 200, src
+    # The app page and its data still need a login.
+    assert client.get("/index.html", follow_redirects=False).status_code in (303, 401)
+    assert client.get("/api/scan").status_code == 401
 
 
 def test_pages_are_revalidated_not_cached(client):
     # After an update the browser must not keep running old scripts next to new pages.
     client.cookies.clear()
-    for path in ("/login.html", "/auth.js", "/rute.css"):
-        assert "no-cache" in client.get(path).headers.get("cache-control", ""), path
+    assert "no-cache" in client.get("/login.html").headers.get("cache-control", "")
 
 
 def test_post_needs_header(client):

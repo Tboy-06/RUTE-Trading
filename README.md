@@ -36,7 +36,7 @@ It runs on your own laptop, uses only free data, and never touches real money.
   strategies from 12 conditions and backtest them on any market.
 - **Charts.** Candlestick charts ([TradingView Lightweight Charts](https://github.com/tradingview/lightweight-charts),
   Apache-2.0) with the setup's entry, stop and target, your open trade and your past trades.
-  The library ships in `static/vendor` with its license, so charts work without internet.
+  The library ships with RUTE (`web/public/vendor`, built into `static/vendor`) with its license, so charts work without internet.
   Candle sizes from 1 minute to daily, and the last candle moves live (every 5 seconds).
 - **Trade picks.** Each setup is graded best pick, riskier option or not recommended, with plain
   reasons for and against. The Guide page explains how to practise a trade.
@@ -47,6 +47,9 @@ It runs on your own laptop, uses only free data, and never touches real money.
   /positions, /top, /brief, /pause, /resume). Commands never open trades.
 - **Accounts.** Admin account created on first run; scrypt-hashed passwords; HttpOnly session
   cookies; lockout after 5 wrong passwords; every API call needs a login.
+- **Interface.** Built with React and the [Astryx](https://www.npmjs.com/package/@astryxdesign/core) design system
+  (neutral theme, dark). The built pages are committed in `static/`, so running RUTE needs no Node;
+  `web/README.md` says how to change and rebuild them.
 - **Brain (advice only).** A small model trained on RUTE's own forward-test journal. It stays off
   until there are 300 closed setups, and switches on only if, on data it never trained on, the
   setups it picks clearly beat taking every setup.

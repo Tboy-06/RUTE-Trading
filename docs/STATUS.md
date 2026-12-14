@@ -29,7 +29,7 @@ history and is no longer updated.
 | Scan per candle size | Each candle size keeps its own scan; switching sizes never shows another size's setups, and a background scan gives way to the size on screen. The page says when it cannot reach RUTE and counts down by the clock, so a background tab is never half an hour behind |
 | Always scanning | A keeper keeps the 1 hour scan fresh, and any candle size a page asked for in the last 15 minutes, with no page open, so auto mode, Telegram, the daily brief and the journal never sit on an old scan |
 | Honest backtests | A gap past the stop exits at the gap's open (it can lose more than 1R); gaps past the target are not credited |
-| Interface | Redesigned: sidebar with Setups, Markets, Analysis, Strategy lab, Paper trading, Journal and Settings; bottom tab bar on phones; one stylesheet, no Tailwind; the phone link and QR code live in Settings |
+| Interface | Rebuilt on the Astryx design system (React, neutral theme, dark): sidebar with Setups, Markets, Analysis, Strategy lab, Paper trading, Journal, Settings and Guide; a drawer on phones. Source in `web/`, built pages committed in `static/` so running RUTE needs no Node |
 
 238 automated tests, all offline. The trade checker now runs 24 checks.
 

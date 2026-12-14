@@ -4,3 +4,6 @@
 
 # Third-party files are kept byte for byte: the page checks their sha384 hash.
 static/vendor/** -text
+
+# The chart library is copied into static/vendor by the web build; same rule for its source.
+web/public/vendor/** -text

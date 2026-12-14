@@ -73,7 +73,9 @@ import insights_api
 app.include_router(insights_api.router)
 
 # Pages anyone may load (they contain no data; the data comes from the protected API).
-PUBLIC_PATHS = {"/login.html", "/auth.js", "/rute.css", "/favicon.ico"}
+# /assets/ holds the built scripts, styles and fonts of the login page and the app.
+PUBLIC_PATHS = {"/login.html", "/favicon.ico", "/favicon.svg"}
+PUBLIC_PREFIXES = ("/assets/",)
 ADMIN_PREFIXES = ("/api/tunnel", "/api/admin")
 UNSAFE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
 
@@ -93,7 +95,7 @@ async def require_login(request: Request, call_next):
                 return JSONResponse({"detail": "Please log in."}, status_code=401)
             if path.startswith(ADMIN_PREFIXES) and not user.get("is_admin"):
                 return JSONResponse({"detail": "Admins only."}, status_code=403)
-    elif path not in PUBLIC_PATHS and not user:
+    elif path not in PUBLIC_PATHS and not path.startswith(PUBLIC_PREFIXES) and not user:
         if path in ("/", "/index.html"):
             return RedirectResponse("/login.html", status_code=303)
         return JSONResponse({"detail": "Please log in."}, status_code=401)
