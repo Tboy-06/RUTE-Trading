@@ -13,6 +13,8 @@
     "@astryxdesign/cli": "0.7.25",
     "@astryxdesign/core": "0.7.25",
     "@astryxdesign/theme-neutral": "0.7.25",
+    "@fontsource/atkinson-hyperlegible-mono": "5.3.1",
+    "@fontsource/atkinson-hyperlegible-next": "5.3.1",
     "@heroicons/react": "2.2.0",
     "@stylexjs/stylex": "0.19.2",
     "@types/qrcode": "1.5.5",

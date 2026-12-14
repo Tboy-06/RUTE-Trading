@@ -86,7 +86,7 @@ function ScanStatus() {
       <HStack gap={2} vAlign="center">
         <StatusDot variant="error" label="Offline" />
         <Toned tone="error" type="supporting">
-          Can't reach RUTE{scan?.timestamp ? ` · results from ${timeOf(scan.timestamp)}` : ''} · retrying in {countdown}s
+          Can't reach RUTE{scan?.timestamp ? `, showing results from ${timeOf(scan.timestamp)}` : ''}. Trying again in {countdown}s
         </Toned>
       </HStack>
     );
@@ -97,7 +97,7 @@ function ScanStatus() {
   }
   return (
     <Text type="supporting" color="secondary" hasTabularNumbers>
-      Scanned {timeOf(scan.timestamp)} · next in {countdown}s
+      Scanned at {timeOf(scan.timestamp)}, next in {countdown}s
     </Text>
   );
 }
@@ -110,7 +110,7 @@ function Vix() {
   const mood = ({ RISK_OFF: 'risk off', RISK_ON: 'risk on' } as Record<string, string>)[regime.risk_sentiment] || '';
   return (
     <Text type="supporting" color="secondary" hasTabularNumbers>
-      VIX {Number(vix).toFixed(1)}{vol ? ` · ${vol} volatility` : ''}{mood ? `, ${mood}` : ''}
+      VIX {Number(vix).toFixed(1)}{vol ? `, ${vol} volatility` : ''}{mood ? `, ${mood}` : ''}
     </Text>
   );
 }
@@ -143,7 +143,7 @@ export default function App() {
         <VStack gap={2} padding={2}>
           <HStack gap={2} hAlign="between" vAlign="center">
             <Text type="supporting" color="secondary" maxLines={1}>
-              {user ? `${user.username}${user.is_admin ? ' · admin' : ''}` : 'Signed in'}
+              {user ? `${user.username}${user.is_admin ? ', admin' : ''}` : 'Signed in'}
             </Text>
             <IconButton label="Log out" tooltip="Log out" variant="ghost" size="sm"
               icon={<Icon icon={ArrowRightStartOnRectangleIcon} />} onClick={logout} />

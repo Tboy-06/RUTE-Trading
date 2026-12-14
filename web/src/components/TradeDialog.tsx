@@ -19,6 +19,7 @@ import { useRute } from '../app/rute';
 import { ApiError, errorText, post } from '../lib/api';
 import { fmtMoney, fmtPrice } from '../lib/format';
 import { Side, Toned } from './bits';
+import { RRuler } from './RRuler';
 
 const LEVEL: Record<string, { icon: typeof CheckCircleIcon; color: 'success' | 'warning' | 'error'; word: string }> = {
   BLOCK: { icon: NoSymbolIcon, color: 'error', word: 'Blocks the trade' },
@@ -87,7 +88,7 @@ export function TradeDialog() {
     <Dialog isOpen={!!trade} onOpenChange={(o) => { if (!o) closeTrade(); }} width={560} purpose="form">
       <DialogHeader onOpenChange={(o) => { if (!o) closeTrade(); }}
         title={result ? `${s.name || s.symbol}` : 'Checking the trade'}
-        subtitle={result ? <HStack gap={1} vAlign="center"><Side action={s.action} /><Text color="secondary">· {s.strategy}</Text></HStack> : undefined} />
+        subtitle={result ? <HStack gap={1} vAlign="center"><Side action={s.action} /><Text color="secondary">{s.strategy}</Text></HStack> : undefined} />
       <VStack gap={4} padding={4}>
         {error ? <Banner status="error" title="The check did not run" description={error} /> : null}
         {!result && !error ? (
@@ -101,18 +102,19 @@ export function TradeDialog() {
               <MetadataListItem label="Stop"><Text hasTabularNumbers>{fmtPrice(s.sl)}</Text></MetadataListItem>
               <MetadataListItem label="Target"><Text hasTabularNumbers>{fmtPrice(s.tp1)}</Text></MetadataListItem>
             </MetadataList>
+            <RRuler action={s.action} entry={s.entry} sl={s.sl} tp1={s.tp1} tp2={s.tp2} price={result.live_price} size="lg" />
             {sum ? (
               <HStack gap={2} wrap="wrap">
                 <Toned tone={sum.block ? 'error' : 'neutral'}>{sum.block} blocking</Toned>
-                <Text color="secondary">·</Text>
+                <Text color="secondary">,</Text>
                 <Toned tone={sum.warn ? 'warning' : 'neutral'}>{sum.warn} warning{sum.warn === 1 ? '' : 's'}</Toned>
-                <Text color="secondary">·</Text>
+                <Text color="secondary">,</Text>
                 <Toned tone={sum.pass ? 'success' : 'neutral'}>{sum.pass} passed</Toned>
               </HStack>
             ) : null}
             {sizing.qty ? (
               <Text type="supporting" color="secondary" hasTabularNumbers>
-                Size {sizing.qty} units · value {fmtMoney(sizing.notional)} · at risk {fmtMoney(sizing.risk_amount)}
+                Size {sizing.qty} units, worth {fmtMoney(sizing.notional)}, with {fmtMoney(sizing.risk_amount)} at risk
               </Text>
             ) : null}
             {problems.length ? <Checks items={problems} /> : null}

@@ -22,8 +22,9 @@ import {
 import { StarIcon as StarSolid } from '@heroicons/react/24/solid';
 import { useRute } from '../app/rute';
 import { api, errorText, post } from '../lib/api';
-import { fmtPrice, labelInterval } from '../lib/format';
-import { GRADE, gradeOf, PageHead, Panel, RValue, Side, Stat } from '../components/bits';
+import { fmtPrice, labelInterval, timeOf } from '../lib/format';
+import { GRADE, gradeOf, PageHead, Panel, RValue, Side } from '../components/bits';
+import { RRuler } from '../components/RRuler';
 
 type Lists = { watchlist: string[]; blacklist: string[] };
 
@@ -43,28 +44,37 @@ function copyText(s: any): string {
   ].join('\n');
 }
 
-function Reasons({ s }: { s: any }) {
-  const why: string[] = s.grade?.why || [];
-  const risks: string[] = s.grade?.risks || [];
-  if (!why.length && !risks.length) return null;
+function ReasonList({ items, kind }: { items: string[]; kind: 'why' | 'risk' }) {
+  if (!items.length) return null;
   return (
     <List density="compact" edge="flush">
-      {why.map((t) => (
-        <ListItem key={`w-${t}`} align="first-line" label={<Text type="supporting">{t}</Text>}
-          startContent={<Icon icon={CheckCircleIcon} size="sm" color="success" label="Why it could work" />} />
-      ))}
-      {risks.map((t) => (
-        <ListItem key={`r-${t}`} align="first-line" label={<Text type="supporting">{t}</Text>}
-          startContent={<Icon icon={ExclamationTriangleIcon} size="sm" color="warning" label="Risk" />} />
+      {items.map((t) => (
+        <ListItem key={`${kind}-${t}`} align="first-line" label={<Text type="supporting">{t}</Text>}
+          startContent={kind === 'why'
+            ? <Icon icon={CheckCircleIcon} size="sm" color="success" label="Why it could work" />
+            : <Icon icon={ExclamationTriangleIcon} size="sm" color="warning" label="Risk" />} />
       ))}
     </List>
   );
 }
 
-function SetupCard({ s, onList }: { s: any; onList: (list: 'watchlist' | 'blacklist', sym: string, on: boolean) => void }) {
+function Reasons({ s, split = false }: { s: any; split?: boolean }) {
+  const why: string[] = s.grade?.why || [];
+  const risks: string[] = s.grade?.risks || [];
+  if (!why.length && !risks.length) return null;
+  if (!split) return <VStack gap={0}><ReasonList items={why} kind="why" /><ReasonList items={risks} kind="risk" /></VStack>;
+  return (
+    <Grid columns={{ minWidth: 260, max: 2, repeat: 'fit' }} gap={4}>
+      <VStack gap={1}><Text weight="semibold">Why it could work</Text><ReasonList items={why} kind="why" /></VStack>
+      <VStack gap={1}><Text weight="semibold">What can go wrong</Text><ReasonList items={risks} kind="risk" /></VStack>
+    </Grid>
+  );
+}
+
+function SetupCard({ s, onList, lead = false }: { s: any; onList: (list: 'watchlist' | 'blacklist', sym: string, on: boolean) => void; lead?: boolean }) {
   const { openAnalysis, openTrade, notify, interval } = useRute();
   const lvl = gradeOf(s);
-  const tags = [s.type, labelInterval(s.interval || interval) + ' candles', s.tuned ? 'tuned settings' : ''].filter(Boolean).join(' · ');
+  const tags = [s.symbol, s.type, `${labelInterval(s.interval || interval)} candles`, s.tuned ? 'tuned settings' : ''].filter(Boolean).join(', ');
   const copy = () => navigator.clipboard.writeText(copyText(s)).then(
     () => notify(`Copied the ${s.name} setup`),
     () => notify('Copy failed. Your browser blocked the clipboard'));
@@ -77,8 +87,8 @@ function SetupCard({ s, onList }: { s: any; onList: (list: 'watchlist' | 'blackl
               <StatusDot variant={GRADE[lvl].dot} label={GRADE[lvl].label} />
               <Text type="supporting" weight="medium">{GRADE[lvl].label}</Text>
             </HStack>
-            <Heading level={3} accessibilityLevel={3} maxLines={1}>{s.name}</Heading>
-            <Text type="supporting" color="secondary">{s.symbol} · {tags}</Text>
+            <Heading level={3} type={lead ? 'display-3' : undefined} maxLines={1}>{s.name}</Heading>
+            <Text type="supporting" color="secondary">{tags}</Text>
           </VStack>
           <HStack gap={1}>
             <IconButton size="sm" variant="ghost" label={s.starred ? `Unstar ${s.name}` : `Star ${s.name}`}
@@ -90,13 +100,14 @@ function SetupCard({ s, onList }: { s: any; onList: (list: 'watchlist' | 'blackl
           </HStack>
         </HStack>
         <HStack gap={2} hAlign="between" vAlign="center">
-          <HStack gap={1} vAlign="center">
+          <HStack gap={2} vAlign="center">
             <Side action={s.action} />
-            <Text color="secondary" maxLines={1}>· {s.strategy}</Text>
+            <Text color="secondary" maxLines={1}>{s.strategy}</Text>
           </HStack>
-          <Text type="supporting" color="secondary" hasTabularNumbers>now {fmtPrice(s.price)}</Text>
+          <Text type="supporting" color="secondary" hasTabularNumbers>Now {fmtPrice(s.price)}</Text>
         </HStack>
-        <MetadataList columns={3}>
+        <RRuler action={s.action} entry={s.entry} sl={s.sl} tp1={s.tp1} tp2={s.tp2} price={s.price} size={lead ? 'lg' : 'sm'} />
+        <MetadataList columns={lead ? undefined : 3} orientation={lead ? 'horizontal' : 'vertical'}>
           <MetadataListItem label="Entry"><Text hasTabularNumbers>{fmtPrice(s.entry)}</Text></MetadataListItem>
           <MetadataListItem label="Stop"><Text hasTabularNumbers>{fmtPrice(s.sl)}</Text></MetadataListItem>
           <MetadataListItem label="Target"><Text hasTabularNumbers>{fmtPrice(s.tp1)}</Text></MetadataListItem>
@@ -104,7 +115,7 @@ function SetupCard({ s, onList }: { s: any; onList: (list: 'watchlist' | 'blackl
           <MetadataListItem label="Profit factor"><Text hasTabularNumbers>{s.profit_factor}</Text></MetadataListItem>
           <MetadataListItem label="Avg result"><RValue r={s.avg_r} /></MetadataListItem>
         </MetadataList>
-        <Reasons s={s} />
+        <Reasons s={s} split={lead} />
         <HStack gap={2} wrap="wrap">
           <Button label="Practice trade" variant={lvl === 'avoid' ? 'secondary' : 'primary'}
             onClick={() => openTrade({ symbol: s.symbol, strategy_id: s.strategy_id || '', action: s.action, interval: s.interval || interval })} />
@@ -150,6 +161,15 @@ export default function Setups() {
   const total = scan?.total_catalog_size || scanned;
   const vix = regime?.vix;
 
+  const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+  const vol = regime?.volatility_index ? `, ${String(regime.volatility_index).toLowerCase()} volatility` : '';
+  const status = scan && !scan.pending
+    ? `Scanned ${scanned}${total > scanned ? ` of ${total}` : ''} markets at ${timeOf(scan.timestamp)}: ` +
+      `${plural(groups.best.length, 'best pick', 'best picks')}, ${groups.riskier.length} riskier, ${groups.avoid.length} not recommended` +
+      `${scan.hidden_count ? `, ${scan.hidden_count} hidden` : ''}.` +
+      (vix === null || vix === undefined ? '' : ` VIX ${Number(vix).toFixed(1)}${vol}.`)
+    : '';
+
   let body;
   if (!scan) {
     body = <Card><EmptyState title="Scanning markets" description="The first scan of the day can take a minute." /></Card>;
@@ -165,9 +185,14 @@ export default function Setups() {
         <VStack gap={3}>
           <GroupHead title="Best picks" count={groups.best.length}
             text="Made money after costs over enough past trades, with the bigger trends behind them. Practise these first." />
-          {groups.best.length
-            ? <Grid columns={CARD_GRID} gap={4}>{groups.best.map((s) => <SetupCard key={`${s.symbol}-${s.strategy_id}`} s={s} onList={changeList} />)}</Grid>
-            : <Card><EmptyState isCompact title="No best pick right now"
+          {groups.best.length ? (
+            <VStack gap={4}>
+              <SetupCard lead s={groups.best[0]} onList={changeList} />
+              {groups.best.length > 1
+                ? <Grid columns={CARD_GRID} gap={4}>{groups.best.slice(1).map((s) => <SetupCard key={`${s.symbol}-${s.strategy_id}`} s={s} onList={changeList} />)}</Grid>
+                : null}
+            </VStack>
+          ) : <Card><EmptyState isCompact title="No best pick right now"
                 description="None of the current setups passes every check. That is common: most strategies lose money after costs. Wait for the next scan, or practise a riskier option at a small risk to learn how it behaves." /></Card>}
         </VStack>
         {groups.riskier.length ? (
@@ -196,19 +221,10 @@ export default function Setups() {
   return (
     <VStack gap={6}>
       <PageHead title="Setups">
-        Best picks first, then riskier options. Each card says why, and what can go wrong. A strategy counts as proven
-        after {scan?.min_backtest_trades || 20} backtest trades; closed markets are left out.{' '}
+        Each card shows the risk and reward on one scale, why the setup could work and what can go wrong.{' '}
         <Link href="#guide" onClick={(e) => { e.preventDefault(); go('guide'); }}>How to practise a trade</Link>
       </PageHead>
-
-      <Grid columns={{ minWidth: 220, max: 3, repeat: 'fit' }} gap={4}>
-        <Stat label="Best picks now" value={scan && !scan.pending ? groups.best.length : '--'}
-          note={scan && !scan.pending ? `${groups.riskier.length} riskier, ${groups.avoid.length} not recommended${scan.hidden_count ? `, ${scan.hidden_count} hidden` : ''}` : 'First scan running'} />
-        <Stat label="Markets scanned" value={scan ? scanned : '--'}
-          note={total > scanned ? `of ${total} in the catalog` : 'Forex, crypto and stocks'} />
-        <Stat label="VIX" value={vix === null || vix === undefined ? '--' : Number(vix).toFixed(2)}
-          note={regime?.volatility_index ? `${String(regime.volatility_index).toLowerCase()} volatility` : 'Stock market volatility'} />
-      </Grid>
+      {status ? <Text color="secondary" hasTabularNumbers>{status}</Text> : null}
 
       <Grid columns={{ minWidth: 240, max: 4 }} gap={6}>
         <GridSpan columns={3}>{body}</GridSpan>

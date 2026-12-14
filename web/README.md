@@ -1,6 +1,6 @@
 # RUTE interface
 
-The pages of RUTE, built with React and the Astryx design system (theme: neutral, dark).
+The pages of RUTE, built with React and the Astryx design system, with RUTE's own theme.
 
 You only need this folder to change the interface. Running RUTE does not need Node: the built
 pages are committed in `../static`, and `start_scanner.bat` serves them.
@@ -24,3 +24,16 @@ npm run build     # writes the built pages into ../static; commit them
 - `public/vendor/`: TradingView Lightweight Charts 5.4.0 (Apache 2.0), kept byte for byte; the page checks its hash
 
 `AGENTS.md` holds the Astryx rules: components for layout, theme tokens instead of raw colours, tables for dense data.
+
+## The look, and why
+
+- **Harbour blue** (`#10202A` family) instead of black: a calm night background for long evening sessions.
+- **Paper is the accent** (`#F1ECE2`): main actions and the current selection look like paper, because RUTE is a
+  paper-trading desk. It is never used as decoration.
+- **Traffic-light meanings stay fixed:** green is a gain, red a loss, amber a risk. Nothing else uses them.
+- **Atkinson Hyperlegible Next** for all text, drawn so 0/O and 1/l/I cannot be confused (tickers like
+  SUI20947-USD, prices like 0.00000323). **Atkinson Hyperlegible Mono** for prices, so digits line up.
+- **The R ruler** (`src/components/RRuler.tsx`) is the one bold element: every setup draws its stop (1R) and
+  targets on one scale, with a marker for the price now.
+
+The theme lives in `src/themes/rute/ruteTheme.ts`. After changing it, run `npx astryx theme build src/themes/rute/ruteTheme.ts`.

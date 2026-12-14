@@ -1,1 +1,0 @@
-import{Or as e,Q as t,et as n,kr as r,lo as i}from"./Card-CYrsdUOQ.js";function a(a,o={}){if(!i(a))return null;if(!(o.touchRelease===!0||t()))return{duration:0,easing:`linear`};a!=null&&r();let s=a==null?e.curve:n(a,e.curve);return{duration:e.durationMs,easing:`cubic-bezier(${s.join(`, `)})`}}export{a as t};

@@ -5,6 +5,7 @@ import '@astryxdesign/core/reset.css';
 import '@astryxdesign/core/astryx.css';
 import { Theme } from '@astryxdesign/core/theme';
 import { Center } from '@astryxdesign/core/Center';
+import { AppShell } from '@astryxdesign/core/AppShell';
 import { Card } from '@astryxdesign/core/Card';
 import { VStack } from '@astryxdesign/core/VStack';
 import { HStack } from '@astryxdesign/core/HStack';
@@ -15,7 +16,7 @@ import { CheckboxInput } from '@astryxdesign/core/CheckboxInput';
 import { Button } from '@astryxdesign/core/Button';
 import { Banner } from '@astryxdesign/core/Banner';
 import { Link } from '@astryxdesign/core/Link';
-import { themes, defaultThemeSlug } from '../astryx-themes';
+import { themes, defaultThemeSlug, themeModes } from '../astryx-themes';
 import { api, errorText, post } from '../lib/api';
 
 type Mode = 'login' | 'signup' | 'setup' | 'blocked';
@@ -68,7 +69,8 @@ function Login() {
 
   const c = COPY[mode];
   return (
-    <Center height="100dvh" padding={4}>
+    <AppShell variant="wash">
+    <Center height="100%" padding={4}>
       <Card width="100%" maxWidth={420}>
         <form onSubmit={submit} noValidate>
         <VStack gap={5}>
@@ -110,12 +112,13 @@ function Login() {
         </form>
       </Card>
     </Center>
+    </AppShell>
   );
 }
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <Theme theme={themes[defaultThemeSlug]} mode="dark">
+    <Theme theme={themes[defaultThemeSlug]} mode={themeModes[defaultThemeSlug] ?? 'dark'}>
       <Login />
     </Theme>
   </StrictMode>,

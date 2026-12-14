@@ -47,8 +47,9 @@ It runs on your own laptop, uses only free data, and never touches real money.
   /positions, /top, /brief, /pause, /resume). Commands never open trades.
 - **Accounts.** Admin account created on first run; scrypt-hashed passwords; HttpOnly session
   cookies; lockout after 5 wrong passwords; every API call needs a login.
-- **Interface.** Built with React and the [Astryx](https://www.npmjs.com/package/@astryxdesign/core) design system
-  (neutral theme, dark). The built pages are committed in `static/`, so running RUTE needs no Node;
+- **Interface.** Built with React and the [Astryx](https://www.npmjs.com/package/@astryxdesign/core) design system,
+  with RUTE's own theme: harbour blue, paper as the accent, and the Atkinson Hyperlegible typeface so prices
+  and tickers cannot be misread. Every setup shows an R ruler: risk and reward on one scale. The built pages are committed in `static/`, so running RUTE needs no Node;
   `web/README.md` says how to change and rebuild them.
 - **Brain (advice only).** A small model trained on RUTE's own forward-test journal. It stays off
   until there are 300 closed setups, and switches on only if, on data it never trained on, the

@@ -90,7 +90,7 @@ export default function Analysis() {
       <HStack gap={4} hAlign="between" vAlign="end" wrap="wrap">
         <VStack gap={1}>
           <Heading level={1}>{d?.name || asset}</Heading>
-          <Text color="secondary">{d?.symbol || asset}{d?.type ? ` · ${d.type}` : ''}</Text>
+          <Text color="secondary">{d?.symbol || asset}{d?.type ? `, ${d.type}` : ''}</Text>
         </VStack>
         {d ? (
           <VStack gap={0} hAlign="end">
@@ -101,7 +101,7 @@ export default function Analysis() {
                 <HStack gap={1} vAlign="center">
                   <Text type="supporting" color="secondary">Bias</Text>
                   {d.confluence === 'NEUTRAL' ? <Text type="supporting" color="secondary">neutral</Text> : <Side action={d.confluence} />}
-                  <Text type="supporting" color="secondary">· {d.confluence_score || 0}% of strategies agree</Text>
+                  <Text type="supporting" color="secondary">{d.confluence_score || 0}% of strategies agree</Text>
                 </HStack>
               ) : null}
             </HStack>
@@ -121,7 +121,7 @@ export default function Analysis() {
       <Card><LiveChart symbol={asset} initialTf={interval} onPrice={setPrice} /></Card>
 
       {d?.mtf ? (
-        <Panel title="Timeframes" end={<Text type="supporting" color="secondary">{sentence(d.mtf.confluence_grade)} · {d.mtf.confluence_score}%</Text>}>
+        <Panel title="Timeframes" end={<Text type="supporting" color="secondary">{sentence(d.mtf.confluence_grade)}, {d.mtf.confluence_score}%</Text>}>
           <Grid columns={{ minWidth: 180, max: 3, repeat: 'fit' }} gap={3}>
             {['m15', 'h1', 'macro'].map((k) => {
               const t = d.mtf[k] || {};

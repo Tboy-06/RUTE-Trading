@@ -132,7 +132,7 @@ export default function Paper() {
     { key: 'name', header: 'Market', width: proportional(2.5, { minWidth: 64 }), renderCell: (p) => (
       <VStack gap={0}>
         <Text weight="medium">{p.name || p.symbol}</Text>
-        <Text type="supporting" color="secondary">{p.strategy || ''}{p.broker ? ` · ${String(p.broker).replace(/_/g, ' ')}` : ''}</Text>
+        <Text type="supporting" color="secondary">{p.strategy || ''}{p.broker ? `, ${String(p.broker).replace(/_/g, ' ')}` : ''}</Text>
       </VStack>) },
     { key: 'action', header: 'Side', width: proportional(0.8, { minWidth: 64 }), renderCell: (p) => <Side action={p.action} /> },
     { key: 'entry_price', header: 'Entry', width: proportional(1.2, { minWidth: 64 }), align: 'end', renderCell: (p) => <Text hasTabularNumbers>{fmtPrice(p.entry_price)}</Text> },
@@ -175,7 +175,7 @@ export default function Paper() {
           note={acct ? `${acct.closed_trades ?? 0} closed trade${acct.closed_trades === 1 ? '' : 's'} in all` : undefined} />
       </Grid>
 
-      <Panel title={`Open trades · ${open.length}`}>
+      <Panel title={`Open trades (${open.length})`}>
         <Table<any> data={open} columns={openCols} idKey="id" dividers="rows"
           emptyState={<EmptyState isCompact title="No open trades" description="Press Practice trade on any setup to start one." />} />
       </Panel>

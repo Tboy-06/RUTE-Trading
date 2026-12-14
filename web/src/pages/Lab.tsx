@@ -72,7 +72,7 @@ function Tune({ lab, reload }: { lab: any; reload: () => void }) {
   const overrides = Object.entries(lab.overrides || {}).map(([k, v]: [string, any]) => ({ key: k, ...v }));
   const ovCols: TableColumn<any>[] = [
     { key: 'key', header: 'Market and strategy', width: proportional(3, { minWidth: 64 }), renderCell: (o) => (
-      <VStack gap={0}><Text weight="medium">{o.key.replace('|', ' · ')}</Text>
+      <VStack gap={0}><Text weight="medium">{o.key.replace('|', ', ')}</Text>
         <Text type="supporting" color="secondary">{o.interval ? `${ivLabel(o.interval)} candles only` : 'every candle size'}</Text></VStack>) },
     { key: 'rr', header: 'Target', width: proportional(1, { minWidth: 64 }), align: 'end', renderCell: (o) => <Text hasTabularNumbers>{o.rr_ratio}R</Text> },
     { key: 'atr', header: 'Stop', width: proportional(1, { minWidth: 64 }), align: 'end', renderCell: (o) => <Text hasTabularNumbers>{o.atr_multiplier} ATR</Text> },
@@ -83,7 +83,7 @@ function Tune({ lab, reload }: { lab: any; reload: () => void }) {
   ];
   const foldCols: TableColumn<any>[] = [
     { key: 'fold', header: 'Step', width: proportional(1.6, { minWidth: 64 }), renderCell: (f) => <VStack gap={0}><Text>{f.fold}</Text><Text type="supporting" color="secondary">to {f.test_until}</Text></VStack> },
-    { key: 'chosen', header: 'Picked target and stop', width: proportional(1.6, { minWidth: 64 }), align: 'end', renderCell: (f) => <Text hasTabularNumbers>{f.chosen.rr_ratio}R · {f.chosen.atr_multiplier} ATR</Text> },
+    { key: 'chosen', header: 'Picked target and stop', width: proportional(1.6, { minWidth: 64 }), align: 'end', renderCell: (f) => <Text hasTabularNumbers>{f.chosen.rr_ratio}R target, {f.chosen.atr_multiplier} ATR stop</Text> },
     { key: 'in', header: 'On older data', width: proportional(1.3, { minWidth: 64 }), align: 'end', renderCell: (f) => <HStack gap={1} hAlign="end"><Text hasTabularNumbers>{fmtR(f.in_sample_avg_r)}</Text><Text type="supporting" color="secondary">{f.in_sample_trades}</Text></HStack> },
     { key: 'oos', header: 'On the next part', width: proportional(1.3, { minWidth: 64 }), align: 'end', renderCell: (f) => <HStack gap={1} hAlign="end"><RValue r={f.oos_avg_r} /><Text type="supporting" color="secondary">{f.oos_trades}</Text></HStack> },
     { key: 'def', header: 'Normal on the next part', width: proportional(1.5, { minWidth: 64 }), align: 'end', renderCell: (f) => <HStack gap={1} hAlign="end"><RValue r={f.default_oos_avg_r} /><Text type="supporting" color="secondary">{f.default_oos_trades}</Text></HStack> },

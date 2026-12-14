@@ -227,7 +227,7 @@ function Brokers({ version, onChange }: { version: number; onChange: () => void 
         {d.brokers.map((b: any) => (
           <RadioListItem key={b.name} value={b.name} isDisabled={b.key_fields.length > 0 && !b.has_keys}
             label={<Text weight="medium">{b.label}</Text>}
-            description={<Text type="supporting" color="secondary">{b.markets.join(', ')}{b.key_fields.length ? '' : ' · no keys needed, $10,000 of practice money'}</Text>} />
+            description={<Text type="supporting" color="secondary">{b.markets.join(', ')}{b.key_fields.length ? '' : '. No keys needed, $10,000 of practice money'}</Text>} />
         ))}
       </RadioList>
       <VStack gap={3}>
@@ -402,7 +402,7 @@ function Account() {
 
   return (
     <VStack gap={4}>
-      <Text color="secondary">Signed in as {user?.username}{user?.is_admin ? ' · admin' : ''}</Text>
+      <Text color="secondary">Signed in as {user?.username}{user?.is_admin ? ', admin' : ''}</Text>
       <form onSubmit={changePw} noValidate>
         <VStack gap={3}>
           <TextInput label="Current password" type="password" value={cur} onChange={setCur} autoComplete="current-password" />
@@ -416,7 +416,7 @@ function Account() {
           <Heading level={4}>Users</Heading>
           <List hasDividers density="compact" edge="flush">
             {users.users.map((u: any) => (
-              <ListItem key={u.id} label={<Text>{u.username}{u.is_admin ? ' · admin' : ''}</Text>}
+              <ListItem key={u.id} label={<Text>{u.username}{u.is_admin ? ', admin' : ''}</Text>}
                 startContent={<StatusDot variant={u.is_active ? 'success' : 'neutral'} label={u.is_active ? 'Active' : 'Switched off'} />}
                 description={u.is_active ? 'Active' : 'Switched off'}
                 endContent={u.id === user.id ? null : <Button size="sm" variant="ghost" label={u.is_active ? 'Switch off' : 'Switch on'} onClick={() => void setActive(u.id, !u.is_active)} />} />

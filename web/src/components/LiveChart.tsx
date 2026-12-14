@@ -138,13 +138,13 @@ export function LiveChart({ symbol, initialTf, onPrice }: { symbol: string; init
   else if (status.kind === 'paused') liveText = <Toned tone="warning" type="supporting">Live updates paused: no answer from the price feed. Trying again</Toned>;
   else if (status.kind === 'closed') liveText = <Text type="supporting" color="secondary">No new candles: this market is closed right now. It moves again when it opens</Text>;
   else if (status.kind === 'daily') liveText = <HStack gap={2} vAlign="center"><StatusDot variant="success" label="Live" /><Text type="supporting" color="secondary">Live, updates every 5 seconds</Text></HStack>;
-  else liveText = <HStack gap={2} vAlign="center"><StatusDot variant="success" label="Live" /><Text type="supporting" color="secondary" hasTabularNumbers>Live · this candle closes in {mmss(status.left || 0)}</Text></HStack>;
+  else liveText = <HStack gap={2} vAlign="center"><StatusDot variant="success" label="Live" /><Text type="supporting" color="secondary" hasTabularNumbers>Live, this candle closes in {mmss(status.left || 0)}</Text></HStack>;
 
   return (
     <VStack gap={3}>
       <HStack gap={3} hAlign="between" vAlign="start" wrap="wrap">
         <VStack gap={1}>
-          <Text weight="semibold">Price chart · {TF_WORDS[tf]} candles</Text>
+          <Text weight="semibold">Price chart, {TF_WORDS[tf]} candles</Text>
           {liveText}
         </VStack>
         <ToggleButtonGroup label="Candle size" value={tf} onChange={(v: string | string[] | null) => typeof v === 'string' && pick(v)} size="sm">
