@@ -156,3 +156,11 @@ def test_unlinked_chat_is_sent_to_settings():
     import telegram_bot
     msg = telegram_bot.handle_command("/help", "123456")
     assert "Settings" in msg and "Paper >" not in msg
+
+
+def test_bot_loop_survives_a_failing_token_read(monkeypatch):
+    import telegram_bot
+    monkeypatch.setattr(telegram_bot.secrets_store, "load_app_secret",
+                        lambda name: (_ for _ in ()).throw(RuntimeError("database is locked")))
+    monkeypatch.setattr(telegram_bot.time, "sleep", lambda s: None)
+    assert telegram_bot.loop_step(5) == 5

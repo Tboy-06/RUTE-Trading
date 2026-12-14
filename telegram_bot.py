@@ -136,6 +136,20 @@ def poll_once(token: str, offset: int, fetch: Optional[Fetch] = None, send: Opti
 _started = False
 
 
+def loop_step(offset: int) -> int:
+    """One round of the bot loop. Never raises: an error here used to end the bot for good."""
+    try:
+        token = secrets_store.load_app_secret("telegram_bot_token")
+        if not token:
+            time.sleep(30)
+            return offset
+        return poll_once(token, offset)
+    except Exception as e:
+        logger.info(f"telegram polling paused: {type(e).__name__}")
+        time.sleep(15)
+        return offset
+
+
 def start() -> None:
     global _started
     if _started:
@@ -145,14 +159,6 @@ def start() -> None:
     def loop():
         offset = 0
         while True:
-            token = secrets_store.load_app_secret("telegram_bot_token")
-            if not token:
-                time.sleep(30)
-                continue
-            try:
-                offset = poll_once(token, offset)
-            except Exception as e:
-                logger.info(f"telegram polling paused: {type(e).__name__}")
-                time.sleep(15)
+            offset = loop_step(offset)
 
     threading.Thread(target=loop, name="telegram-bot", daemon=True).start()

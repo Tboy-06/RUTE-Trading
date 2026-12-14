@@ -25,11 +25,11 @@
                  spellcheck="false" autocapitalize="none" autocorrect="off">
         </label>
         <label class="field" for="password"><span>Password</span>
-          <input id="password" name="password" class="input" type="password" autocomplete="current-password" required>
+          <input id="password" name="password" class="input" type="password" autocomplete="current-password" required maxlength="128">
         </label>
         <div class="field" id="confirmWrap" hidden>
           <label for="confirm">Type the password again</label>
-          <input id="confirm" class="input" type="password" autocomplete="new-password">
+          <input id="confirm" class="input" type="password" autocomplete="new-password" maxlength="128">
         </div>
         <label class="check body-s t2"><input type="checkbox" id="showPw">Show password</label>
         <button type="submit" class="btn btn-primary btn-block" id="submit">Log in</button>

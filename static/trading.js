@@ -316,8 +316,8 @@
       <p class="body-s t2" style="margin-bottom: 12px">Signed in as <span style="color: var(--text)">${esc(u.username || '')}</span>${u.is_admin ? ' · admin' : ''}</p>
       <form class="stack" id="pwForm" style="gap: 12px">
         <input type="text" name="username" autocomplete="username" value="${esc(u.username || '')}" hidden>
-        <label class="field"><span>Current password</span><input id="pwCurrent" type="password" class="input" autocomplete="current-password" required></label>
-        <label class="field"><span>New password, 10 or more characters</span><input id="pwNew" type="password" class="input" autocomplete="new-password" minlength="10" required></label>
+        <label class="field"><span>Current password</span><input id="pwCurrent" type="password" class="input" autocomplete="current-password" maxlength="128" required></label>
+        <label class="field"><span>New password, 10 or more characters</span><input id="pwNew" type="password" class="input" autocomplete="new-password" minlength="10" maxlength="128" required></label>
         <div><button type="submit" class="btn">Change password</button></div>
       </form>
       ${u.is_admin ? `<hr class="divider"><h3 style="margin-bottom: 12px">Users</h3><div id="usersContent"><p class="muted-block">Loading</p></div>` : ''}`;
@@ -351,7 +351,7 @@
         </ul>
         <form class="stack" id="newUserForm" style="gap: 12px; margin-top: 12px">
           <label class="field"><span>New username</span><input id="nuName" class="input" autocomplete="off" autocapitalize="none" spellcheck="false" minlength="3" maxlength="32" required></label>
-          <label class="field"><span>Password, 10 or more characters</span><input id="nuPass" type="password" class="input" autocomplete="new-password" minlength="10" required></label>
+          <label class="field"><span>Password, 10 or more characters</span><input id="nuPass" type="password" class="input" autocomplete="new-password" minlength="10" maxlength="128" required></label>
           <div><button type="submit" class="btn">${ic('plus')}Add user</button></div>
         </form>
         <label class="check body-s" style="margin-top: 16px"><input type="checkbox" id="signupToggle" ${d.allow_signup ? 'checked' : ''}>Let people create their own accounts on the login page</label>`;

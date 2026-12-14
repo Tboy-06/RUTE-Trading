@@ -321,3 +321,23 @@ def test_alert_text_for_closed_trade():
     text = notifier.format_event("position_closed", {"symbol": "ETH-USD", "action": "BUY", "exit_reason": "STOP_LOSS",
                                                      "pnl": -100.0, "r_result": -1.0, "broker": "paper"})
     assert "ETH-USD" in text and "-1.00R" in text and "STOP_LOSS" in text
+
+
+def test_keys_from_another_master_key_count_as_missing():
+    """A data folder copied to a new laptop: the old keys cannot be read. RUTE must say so, not crash."""
+    import uuid
+    from cryptography.fernet import Fernet
+    import rute_db
+    import secrets_store
+    uid = rute_db.create_user("k" + uuid.uuid4().hex[:8], None)
+    other = Fernet(Fernet.generate_key()).encrypt(b'{"key_id": "ABCD1234", "secret": "x"}').decode()
+    conn = rute_db.connect()
+    conn.execute("INSERT INTO broker_keys (user_id, broker, encrypted, updated_at) VALUES (?, 'alpaca_paper', ?, 0)",
+                 (uid, other))
+    conn.commit()
+    conn.close()
+    assert secrets_store.load_broker_keys(uid, "alpaca_paper") is None
+    saved = secrets_store.list_saved(uid)
+    assert saved[0]["broker"] == "alpaca_paper" and "again" in saved[0]["hint"]
+    rute_db.set_app_setting("secret:unreadable_test", other)
+    assert secrets_store.load_app_secret("unreadable_test") is None
