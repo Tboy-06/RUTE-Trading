@@ -30,18 +30,28 @@ def money(v: Optional[float]) -> str:
     return f"{'-' if v < 0 else ''}${abs(float(v)):,.2f}"
 
 
+GRADE_WORDS = {"best": "best pick", "riskier": "riskier option"}
+INTERVAL_WORDS = {"15m": "15 min", "1h": "1 hour", "4h": "4 hour", "1d": "daily"}
+
+
 def best_setups(scan: Dict[str, Any], n: int = MAX_SETUPS, blacklist: Optional[List[str]] = None) -> List[Dict[str, Any]]:
-    """Proven setups with a positive average after costs, best score first."""
+    """Proven setups with a positive average after costs: best picks first, then riskier ones, best score first."""
+    from setup_grade import level_order
     blocked = {s.upper() for s in (blacklist or [])}
     good = [s for s in scan.get("top_setups") or []
-            if s.get("edge") == "POSITIVE" and s.get("proven") and str(s.get("symbol", "")).upper() not in blocked]
-    good.sort(key=lambda s: s.get("opportunity_score") or 0, reverse=True)
+            if s.get("edge") == "POSITIVE" and s.get("proven") and str(s.get("symbol", "")).upper() not in blocked
+            and (s.get("grade") or {}).get("level") != "avoid"]
+    good.sort(key=lambda s: (level_order((s.get("grade") or {}).get("level")), s.get("opportunity_score") or 0),
+              reverse=True)
     return good[:n]
 
 
 def setup_line(i: int, s: Dict[str, Any]) -> str:
-    return (f"{i}. {s.get('action')} {s.get('symbol')} - {s.get('strategy')}, "
-            f"avg {float(s.get('avg_r') or 0):+.2f}R over {s.get('total_trades')} past trades")
+    level = GRADE_WORDS.get((s.get("grade") or {}).get("level"))
+    size = INTERVAL_WORDS.get(s.get("interval"))
+    return (f"{i}. {s.get('action')} {s.get('symbol')}{f' ({size} candles)' if size else ''} - {s.get('strategy')}, "
+            f"avg {float(s.get('avg_r') or 0):+.2f}R over {s.get('total_trades')} past trades"
+            + (f", {level}" if level else ""))
 
 
 def todays_news(events: Optional[List[Dict[str, Any]]], now: datetime) -> List[Dict[str, Any]]:

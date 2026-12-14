@@ -85,13 +85,13 @@ def chart(symbol: str, interval: str = "1h", user=Depends(current_user)):
         t_in = snap(times, r["opened_at"], step)
         if t_in is not None:
             markers.append({"time": t_in, "position": "belowBar" if buy else "aboveBar",
-                            "shape": "arrowUp" if buy else "arrowDown", "color": "#22d3ee",
+                            "shape": "arrowUp" if buy else "arrowDown", "color": "#e6e8eb",
                             "text": f"{r['action']} {r['entry_price']:g}"})
         t_out = snap(times, r["closed_at"], step) if r["status"] == "CLOSED" else None
         if t_out is not None:
             win = (r["r_result"] or 0) > 0
             markers.append({"time": t_out, "position": "aboveBar" if buy else "belowBar", "shape": "circle",
-                            "color": "#34d399" if win else "#fb7185",
+                            "color": "#52b78e" if win else "#e3726f",
                             "text": f"{r['exit_reason'] or 'CLOSED'} {(r['r_result'] or 0):+.2f}R"})
     markers.sort(key=lambda m: m["time"])
     return {"symbol": symbol, "interval": interval, "candles": candles, "setup": setup,

@@ -233,3 +233,26 @@ def test_custom_strategy_api(admin_client, monkeypatch):
     assert admin_client.delete(f"/api/admin/custom-strategies/{sid}", headers=H).status_code == 200
     bad = admin_client.post("/api/admin/custom-strategies", json={"spec": {**spec, "rr_ratio": 99}}, headers=H)
     assert bad.status_code == 400
+
+
+def test_tuned_settings_only_apply_to_the_candle_size_they_were_tested_on():
+    import strategy_tuning as st
+    sym = "T" + uuid.uuid4().hex[:6].upper()
+    st.apply(sym, "macd_momentum", {"verdict": "BETTER", "interval": "1h",
+                                    "recommended_params": {"rr_ratio": 2.5, "atr_multiplier": 2.0},
+                                    "tuned_oos_avg_r": 0.2, "tuned_oos_trades": 30})
+    assert st.get_params(sym, "macd_momentum", "1h") == {"rr_ratio": 2.5, "atr_multiplier": 2.0}
+    assert st.get_params(sym, "macd_momentum", "15m") is None
+    assert st.get_params(sym, "macd_momentum", "1d") is None
+
+
+def test_scanner_passes_its_candle_size_to_tuning(monkeypatch):
+    import scanner
+    import strategy_tuning as st
+    asked = []
+    monkeypatch.setattr(scanner, "get_market_candles", lambda *a, **k: make_df())
+    monkeypatch.setattr(scanner, "_health_now", lambda: make_df()["timestamp"].iloc[-1].to_pydatetime())
+    monkeypatch.setattr(scanner, "drop_unclosed_bar", lambda df, interval: df)
+    monkeypatch.setattr(st, "get_params", lambda sym, sid, interval=None: asked.append(interval))
+    scanner.scan_asset("AAA", {"symbol": "AAA", "type": "crypto"}, interval="4h", include_candles=False)
+    assert asked and set(asked) == {"4h"}

@@ -149,3 +149,15 @@ def test_scanner_drops_bad_data_and_tags_good_data(monkeypatch):
     monkeypatch.setattr(scanner, "_health_now", lambda: fresh(df))
     r = scanner.scan_asset("BTC-USD", {"symbol": "BTC-USD", "name": "Bitcoin", "type": "crypto"}, include_candles=False)
     assert r.get("status") != "bad_data" and r["data_health"]["status"] == "OK"
+
+
+def test_timeframe_matrix_reuses_the_scans_history(monkeypatch):
+    """Same history lengths as the scan, so the matrix reads the scan's cached candles."""
+    import mtf_engine
+    from rute_config import HISTORY_PERIOD
+    asked = []
+    monkeypatch.setattr(mtf_engine, "_MTF_CACHE", {})
+    monkeypatch.setattr(mtf_engine, "get_market_candles",
+                        lambda s, interval, period: asked.append((interval, period)) or __import__("pandas").DataFrame({"close": []}))
+    mtf_engine.get_mtf_matrix("AAA")
+    assert asked == [(iv, HISTORY_PERIOD[iv]) for iv in ("15m", "1h", "1d")]

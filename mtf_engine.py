@@ -10,6 +10,7 @@ from typing import Dict, Any, Optional
 import pandas as pd
 from market_data import get_market_candles
 from strategies import calculate_ema, calculate_rsi
+from rute_config import HISTORY_PERIOD
 
 logger = logging.getLogger("mtf_engine")
 
@@ -60,15 +61,17 @@ def get_mtf_matrix(symbol: str) -> Dict[str, Any]:
                 return cached_val
 
     # 1. 15-Minute execution
-    df_15m = get_market_candles(symbol, interval="15m", period="5d")
+    # Same history lengths as the scan: the candles usually come from its cache, and the
+    # 50-candle average has enough history to settle.
+    df_15m = get_market_candles(symbol, interval="15m", period=HISTORY_PERIOD["15m"])
     m15 = _evaluate_timeframe_trend(df_15m)
 
     # 2. 1-Hour swing
-    df_1h = get_market_candles(symbol, interval="1h", period="1mo")
+    df_1h = get_market_candles(symbol, interval="1h", period=HISTORY_PERIOD["1h"])
     h1 = _evaluate_timeframe_trend(df_1h)
 
     # 3. Daily / Macro
-    df_1d = get_market_candles(symbol, interval="1d", period="3mo")
+    df_1d = get_market_candles(symbol, interval="1d", period=HISTORY_PERIOD["1d"])
     macro = _evaluate_timeframe_trend(df_1d)
 
     # Confluence Score calculation

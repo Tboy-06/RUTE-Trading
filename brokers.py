@@ -48,7 +48,7 @@ def get_adapter(user_id: int, name: str):
         raise BrokerError(f"Unknown broker {name}.")
     keys = secrets_store.load_broker_keys(user_id, name)
     if not keys:
-        raise BrokerError(f"No keys saved for {cls.label}. Add them under Paper Trading > Brokers.")
+        raise BrokerError(f"No keys saved for {cls.label}. Add them in Settings, under Where trades go.")
     key = (user_id, name)
     if key not in _cache:
         _cache[key] = cls(**{f: keys.get(f, "") for f in cls.key_fields})

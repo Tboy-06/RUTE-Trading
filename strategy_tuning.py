@@ -181,9 +181,13 @@ def _store(data: Dict[str, Any]) -> None:
         _cache.update(at=time.time(), data=dict(data))
 
 
-def get_params(symbol: str, strategy_id: str) -> Optional[Dict[str, float]]:
+def get_params(symbol: str, strategy_id: str, interval: Optional[str] = None) -> Optional[Dict[str, float]]:
+    """Tuned settings for this market and strategy, only on the candle size they were tested on.
+    (Rows saved before the size was recorded apply to every size, as before.)"""
     row = list_overrides().get(_key(symbol, strategy_id))
     if not row:
+        return None
+    if interval and row.get("interval") and row["interval"] != interval:
         return None
     return {"rr_ratio": float(row["rr_ratio"]), "atr_multiplier": float(row["atr_multiplier"])}
 

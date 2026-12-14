@@ -125,7 +125,7 @@ def scan_asset(symbol: str, asset_info: Dict[str, Any], interval: str = "1h", in
     import strategy_tuning
     for Strat in list(ALL_STRATEGIES) + custom_strategy.load_all():
         try:
-            params = strategy_tuning.get_params(symbol, Strat.strategy_id)
+            params = strategy_tuning.get_params(symbol, Strat.strategy_id, interval)
             res = Strat.run(df, cost_pct=cost_pct, params=params)
         except Exception as e:  # one broken strategy must not stop the market's scan
             logger.warning(f"{Strat.strategy_id} failed on {symbol}: {e}")
@@ -432,7 +432,9 @@ def _start_scan(interval: str) -> Optional[Dict[str, Any]]:
         try:
             chunk_size = 15
             for i in range(0, len(extended_assets), chunk_size):
-                waiting = _QUEUED - {interval}
+                # Give way only to a size a page asked for after this one (the keeper never interrupts).
+                mine = _REQUESTED.get(interval, 0.0)
+                waiting = {w for w in _QUEUED - {interval} if _REQUESTED.get(w, 0.0) > mine}
                 if waiting:
                     # Someone is waiting for another candle size: give way. This size refreshes later.
                     logger.info(f"{interval} scan stopped early for a waiting {', '.join(sorted(waiting))} scan")
@@ -482,3 +484,44 @@ def all_listed_setups() -> List[Dict[str, Any]]:
             scans.append(_LATEST_SCAN)
         scans.sort(key=lambda x: x.get("timestamp", 0), reverse=True)
         return [dict(st) for sc in scans for st in (sc.get("top_setups") or [])]
+
+
+# ---------------------------------------------------------------
+# Keeper: scans keep running with no page open, so auto mode, Telegram,
+# the daily brief and the journal's forward test never sit on an old scan.
+# ---------------------------------------------------------------
+
+KEEPER_SECONDS = 30
+RECENT_REQUEST_SECONDS = 15 * 60
+_REQUESTED: Dict[str, float] = {}     # candle size -> when a page last asked for it
+
+
+def note_request(interval: str, now: Optional[float] = None) -> None:
+    _REQUESTED[interval] = time.time() if now is None else now
+
+
+def keep_fresh_once(now: Optional[float] = None) -> None:
+    """Refreshes the 1h scan, and any size a page asked for in the last 15 minutes, when they are stale."""
+    now = time.time() if now is None else now
+    sizes = {"1h"} | {iv for iv, t in list(_REQUESTED.items()) if now - t < RECENT_REQUEST_SECONDS}
+    for iv in sorted(sizes):
+        try:
+            get_latest_scan(iv)        # returns at once; queues a background refresh when stale
+        except Exception as e:
+            logger.error(f"Keeper could not refresh the {iv} scan: {e}")
+
+
+_KEEPER_STARTED = False
+
+
+def start_keeper() -> None:
+    global _KEEPER_STARTED
+    if _KEEPER_STARTED:
+        return
+    _KEEPER_STARTED = True
+
+    def _loop():
+        while True:
+            time.sleep(KEEPER_SECONDS)
+            keep_fresh_once()
+    threading.Thread(target=_loop, name="scan-keeper", daemon=True).start()

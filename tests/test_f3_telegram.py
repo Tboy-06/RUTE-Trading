@@ -135,3 +135,24 @@ def test_poll_once_replies_and_moves_offset():
                                         send=lambda token, c, text: sent.append((c, text)))
     assert new_offset == 12
     assert len(sent) == 1 and sent[0][0] == chat
+
+
+def test_setup_lines_say_the_grade_and_candle_size():
+    import daily_brief
+    s = dict(SETUPS[0], interval="15m", grade={"level": "best", "why": [], "risks": []})
+    line = daily_brief.setup_line(1, s)
+    assert "best pick" in line and "15 min" in line
+
+
+def test_best_picks_come_before_riskier_ones():
+    import daily_brief
+    risky = dict(SETUPS[0], symbol="RISKY", opportunity_score=50.0, grade={"level": "riskier"})
+    best = dict(SETUPS[0], symbol="BEST", opportunity_score=5.0, grade={"level": "best"})
+    top = daily_brief.best_setups({"top_setups": [risky, best]})
+    assert [s["symbol"] for s in top] == ["BEST", "RISKY"]
+
+
+def test_unlinked_chat_is_sent_to_settings():
+    import telegram_bot
+    msg = telegram_bot.handle_command("/help", "123456")
+    assert "Settings" in msg and "Paper >" not in msg

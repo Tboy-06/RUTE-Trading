@@ -268,11 +268,14 @@
     return `<label class="setting-row" for="${id}"><span>${esc(label)}</span><input type="number" id="${id}" class="input input-num" data-setting="${k}" value="${esc(s[k])}" min="${min}" max="${max}" step="${step}" required></label>`;
   }
 
+  let loadedSettings = null;   // what the form showed when it was drawn
+
   RUTE.loadSettings = async () => {
     const box = document.getElementById('settingsContent');
     if (!box) return;
     try {
       const s = await api('/api/settings');
+      loadedSettings = s;
       box.innerHTML = `<form id="settingsForm" novalidate>
           ${SETTING_GROUPS.map(([title, rows]) => `<fieldset class="settings-group"><legend>${esc(title)}</legend>${rows.map(r => settingRow(r, s)).join('')}</fieldset>`).join('')}
           <fieldset class="settings-group"><legend>Markets you trade</legend>
@@ -287,13 +290,21 @@
   RUTE.saveSettings = async () => {
     const form = document.getElementById('settingsForm');
     if (form && !form.reportValidity()) return;
-    const changes = {};
-    document.querySelectorAll('[data-setting]').forEach(el => {
-      changes[el.dataset.setting] = el.type === 'checkbox' ? el.checked : (el.dataset.kind === 'text' ? el.value.trim() : Number(el.value));
+    const shown = {};
+    form.querySelectorAll('[data-setting]').forEach(el => {
+      shown[el.dataset.setting] = el.type === 'checkbox' ? el.checked : (el.dataset.kind === 'text' ? el.value.trim() : Number(el.value));
     });
-    changes.allowed_markets = [...document.querySelectorAll('[data-market]')].filter(el => el.checked).map(el => el.dataset.market);
-    try { await api('/api/settings', { method: 'POST', body: { changes } }); showToast('Settings saved'); }
-    catch (e) { showToast(e.message); }
+    shown.allowed_markets = [...form.querySelectorAll('[data-market]')].filter(el => el.checked).map(el => el.dataset.market);
+    // Send only what you changed here. Sending the whole form would undo changes made elsewhere since it
+    // was drawn, such as /pause from Telegram turning the kill switch on.
+    const same = (a, b) => JSON.stringify(Array.isArray(a) ? [...a].sort() : a) === JSON.stringify(Array.isArray(b) ? [...b].sort() : b);
+    const changes = Object.fromEntries(Object.entries(shown).filter(([k, v]) => !loadedSettings || !same(v, loadedSettings[k])));
+    if (!Object.keys(changes).length) { showToast('Nothing changed'); return; }
+    try {
+      const saved = await api('/api/settings', { method: 'POST', body: { changes } });
+      loadedSettings = saved || loadedSettings;
+      showToast('Settings saved');
+    } catch (e) { showToast(e.message); }
   };
 
   // ---------------- Account and users ----------------

@@ -13,8 +13,10 @@ import requests
 
 logger = logging.getLogger("rute_lens")
 
-_NEWS_CACHE: Dict[str, Any] = {"timestamp": 0, "headlines": [], "regime": {}}
+# Headlines and the VIX keep separate clocks: sharing one let the headlines keep an old VIX "fresh" forever.
+_NEWS_CACHE: Dict[str, Any] = {"timestamp": 0, "headlines": [], "regime": {}, "regime_ts": 0}
 CACHE_TTL = 180  # 3 minutes cache for news
+RETRY_SECONDS = 30  # after a failed VIX fetch, try again this soon
 
 
 class RuteNewsLens:
@@ -67,10 +69,10 @@ class RuteNewsLens:
         global _NEWS_CACHE
         now = time.time()
 
-        if now - _NEWS_CACHE["timestamp"] < CACHE_TTL and _NEWS_CACHE["regime"]:
+        if _NEWS_CACHE.get("regime") and now - _NEWS_CACHE.get("regime_ts", 0) < CACHE_TTL:
             return _NEWS_CACHE["regime"]
 
-        vix_val = 20.0
+        vix_val = None
         try:
             url = "https://query1.finance.yahoo.com/v8/finance/chart/^VIX?interval=1d&range=5d"
             headers = {"User-Agent": "Mozilla/5.0"}
@@ -82,6 +84,16 @@ class RuteNewsLens:
                     vix_val = round(float(valid_closes[-1]), 2)
         except Exception as e:
             logger.warning(f"Live VIX query warning: {e}")
+
+        if vix_val is None:
+            # Never a made-up number: keep the last real reading, or say there is none.
+            old = _NEWS_CACHE.get("regime") or {}
+            result = old if old.get("vix") is not None else {
+                "vix": None, "risk_sentiment": None, "volatility_index": None,
+                "macro_alert": "The VIX could not be loaded right now."}
+            _NEWS_CACHE["regime"] = result
+            _NEWS_CACHE["regime_ts"] = now - CACHE_TTL + RETRY_SECONDS
+            return result
 
         if vix_val >= 25.0:
             regime = "RISK_OFF"
@@ -104,4 +116,5 @@ class RuteNewsLens:
         }
 
         _NEWS_CACHE["regime"] = result
+        _NEWS_CACHE["regime_ts"] = now
         return result

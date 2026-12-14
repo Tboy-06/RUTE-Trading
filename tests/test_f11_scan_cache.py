@@ -25,6 +25,7 @@ def fake_scanner(monkeypatch):
     monkeypatch.setattr(scanner, "_journal_round", lambda *a, **k: None)
     monkeypatch.setattr(scanner, "_SCANS", {})
     monkeypatch.setattr(scanner, "_QUEUED", set())
+    monkeypatch.setattr(scanner, "_REQUESTED", {})
     yield scanner
     _wait_idle()
 
@@ -95,9 +96,39 @@ def test_a_running_scan_gives_way_to_the_size_on_screen(fake_scanner, monkeypatc
         return _fake_scan_asset(symbol, info, interval, include_candles)
     monkeypatch.setattr(scanner, "scan_asset", slow)
 
+    fake_scanner.note_request("1h")
     fake_scanner.run_full_scan("1h")
+    fake_scanner.note_request("15m")                  # the page switched to 15m
     assert fake_scanner.run_full_scan("15m")["pending"] is True
     _wait_idle(timeout=30)
     one_hour = fake_scanner.get_latest_scan("1h", max_age=10_000)
     assert one_hour["total_assets_scanned"] < 92 and one_hour["scan_complete"] is False
+    assert fake_scanner.get_latest_scan("15m", max_age=10_000)["total_assets_scanned"] == 92
+
+
+def test_keeper_refreshes_1h_and_sizes_pages_asked_for_recently(monkeypatch):
+    asked = []
+    monkeypatch.setattr(scanner, "get_latest_scan", lambda iv="1h", max_age=60: asked.append(iv) or {})
+    monkeypatch.setattr(scanner, "_REQUESTED", {})
+    now = 1_000_000.0
+    scanner.note_request("15m", now=now - 60)        # a page asked a minute ago
+    scanner.note_request("4h", now=now - 3600)       # an hour ago: nobody is looking any more
+    scanner.keep_fresh_once(now=now)
+    assert sorted(asked) == ["15m", "1h"]
+
+
+def test_a_keeper_refresh_never_interrupts_the_size_on_screen(fake_scanner, monkeypatch):
+    many = {"Test": [{"symbol": f"S{i}", "name": f"S{i}", "type": "crypto"} for i in range(92)]}
+    monkeypatch.setattr(scanner, "WATCHLIST", many)
+    monkeypatch.setattr(scanner, "CORE_PRIORITY_SYMBOLS", ["S0", "S1"])
+
+    def slow(symbol, info, interval="1h", include_candles=True):
+        time.sleep(0.05)
+        return _fake_scan_asset(symbol, info, interval, include_candles)
+    monkeypatch.setattr(scanner, "scan_asset", slow)
+
+    fake_scanner.note_request("15m")                  # the page is on 15m
+    fake_scanner.run_full_scan("15m")
+    fake_scanner.run_full_scan("1h")                  # the keeper queues a 1h refresh
+    _wait_idle(timeout=30)
     assert fake_scanner.get_latest_scan("15m", max_age=10_000)["total_assets_scanned"] == 92

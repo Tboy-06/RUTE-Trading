@@ -706,7 +706,7 @@
         if (!res.ok) return;
         const n = await res.json();
         const reg = n.regime || {};
-        const vix = Number(reg.vix);
+        const vix = reg.vix === null || reg.vix === undefined ? NaN : Number(reg.vix);   // no reading: keep "--"
         const vol = sentence(reg.volatility_index);
         const mood = { RISK_OFF: 'risk off', RISK_ON: 'risk on' }[reg.risk_sentiment] || '';
         if (!isNaN(vix)) {

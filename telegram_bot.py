@@ -56,7 +56,7 @@ def handle_command(text: str, chat_id, price_fn=None) -> Optional[str]:
     user = user_for_chat(chat_id)
     if not user:
         return (f"This chat is not linked to a RUTE account. Your chat id is {chat_id}. "
-                "Put it in RUTE > Paper > Risk settings > Telegram chat id, then send /help.")
+                "Put it in RUTE > Settings > Alerts > Telegram chat id, then send /help.")
     uid = user["id"]
 
     if cmd in ("/help", "/start"):

@@ -120,3 +120,20 @@ def test_switch_settings_read_text_values_correctly():
     assert trading_api.clean_settings({"auto_mode": 0})["auto_mode"] is False
     with pytest.raises(HTTPException):
         trading_api.clean_settings({"kill_switch": "maybe"})
+
+
+def test_scan_requests_are_noted_for_the_keeper(client, monkeypatch):
+    import scanner
+    monkeypatch.setattr(scanner, "_REQUESTED", {})
+    client.get("/api/scan?interval=15m")
+    assert "15m" in scanner._REQUESTED
+
+
+def test_tickers_outside_the_catalog_get_a_real_market_type(client, monkeypatch):
+    import server
+    seen = {}
+    monkeypatch.setattr(server, "scan_asset", lambda sym, info, interval="1h", include_candles=True: seen.update({sym: info["type"]}) or {})
+    client.get("/api/scan/custom?symbol=NFLX")
+    client.get("/api/scan/custom?symbol=USDNGN=X")
+    client.get("/api/asset/WIFX-USD")
+    assert seen == {"NFLX": "stock", "USDNGN=X": "forex", "WIFX-USD": "crypto"}

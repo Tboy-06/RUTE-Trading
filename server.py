@@ -38,6 +38,8 @@ async def lifespan(app_: FastAPI):
     import threading
     import paper_engine as _pe
     threading.Thread(target=run_full_scan, daemon=True).start()
+    import scanner
+    scanner.start_keeper()   # keeps scanning with no page open (auto mode, Telegram, journal)
     _pe.start_monitor()
     import auto_trader
     import notifier
@@ -168,8 +170,10 @@ def get_connect_manifest():
 
 def _scan_interval(interval: str) -> str:
     from rute_config import HISTORY_PERIOD
+    import scanner
     if interval not in HISTORY_PERIOD:
         raise HTTPException(400, f"Candle size must be one of: {', '.join(HISTORY_PERIOD)}")
+    scanner.note_request(interval)     # the keeper keeps sizes people are looking at fresh
     return interval
 
 
@@ -203,7 +207,8 @@ def get_asset_detail(symbol: str, interval: str = Query("1h")):
             break
             
     if not found_info:
-        found_info = {"symbol": clean_sym.upper(), "name": clean_sym.upper(), "type": "custom"}
+        from lab_api import asset_type_for   # guessed from the ticker, so market hours and costs fit
+        found_info = {"symbol": clean_sym.upper(), "name": clean_sym.upper(), "type": asset_type_for(clean_sym.upper())}
         
     return scan_asset(clean_sym, found_info, interval=_scan_interval(interval), include_candles=True)
 
@@ -263,7 +268,8 @@ def api_get_mtf(symbol: str):
 def api_scan_custom(symbol: str = Query(..., description="Any global ticker, e.g. META, NFLX, GBPJPY=X"), interval: str = Query("1h")):
     """Scans and backtests any arbitrary market ticker on-the-fly without hardcoding."""
     clean_sym = symbol.strip().upper()
-    info = {"symbol": clean_sym, "name": clean_sym, "type": "custom"}
+    from lab_api import asset_type_for
+    info = {"symbol": clean_sym, "name": clean_sym, "type": asset_type_for(clean_sym)}
     return scan_asset(clean_sym, info, interval=_scan_interval(interval), include_candles=True)
 
 

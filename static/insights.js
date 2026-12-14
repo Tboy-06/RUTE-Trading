@@ -56,7 +56,7 @@
     return `<div class="table-wrap" tabindex="0" role="region" aria-labelledby="ovCap"><table class="table stackable">
       <caption id="ovCap">Markets using tuned settings</caption>
       <thead><tr><th scope="col">Market and strategy</th><th scope="col" class="num">Target</th><th scope="col" class="num">Stop</th><th scope="col" class="num">Unseen-data result</th><th scope="col" class="act"><span class="sr-only">Actions</span></th></tr></thead><tbody>
-      ${rows.map(([k, v]) => `<tr><th scope="row" class="mono">${esc(k.replace('|', ' · '))}</th>
+      ${rows.map(([k, v]) => `<tr><th scope="row" class="mono">${esc(k.replace('|', ' · '))}<span class="t3 body-s" style="display: block">${v.interval ? `${esc((INTERVALS.find(([iv]) => iv === v.interval) || [0, v.interval])[1])} candles only` : 'every candle size'}</span></th>
         <td class="num" data-label="Target">${esc(v.rr_ratio)}R</td><td class="num" data-label="Stop">${esc(v.atr_multiplier)} ATR</td>
         <td class="num ${rCls(v.oos_avg_r)}" data-label="Unseen-data result">${rTxt(v.oos_avg_r)} <span class="t3">over ${esc(v.oos_trades)}</span></td>
         <td class="act">${isAdmin() ? `<button type="button" class="btn btn-sm btn-quiet" data-act="clear-override" data-key="${esc(k)}">Back to normal</button>` : ''}</td></tr>`).join('')}
