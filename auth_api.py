@@ -40,7 +40,15 @@ class SignupToggle(BaseModel):
 
 
 def client_ip(request: Request) -> str:
-    return request.client.host if request.client else "unknown"
+    """The visitor's address. The Cloudflare tunnel connects from this laptop (127.0.0.1) and passes
+    the real visitor in CF-Connecting-IP; that header is trusted only on loopback connections, so
+    nobody on the Wi-Fi can pretend to be the laptop."""
+    host = request.client.host if request.client else "unknown"
+    if host in LOOPBACK:
+        forwarded = (request.headers.get("cf-connecting-ip") or "").strip()
+        if forwarded:
+            return forwarded[:64]
+    return host
 
 
 def _set_cookie(response: Response, token: str) -> None:

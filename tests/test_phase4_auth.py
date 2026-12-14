@@ -165,3 +165,14 @@ def test_huge_passwords_are_refused_without_hashing(monkeypatch):
     out = auth.login("nobody-" + uuid.uuid4().hex[:6], "x" * 100_000, "10.9.9.9")
     assert out["ok"] is False and out["status"] == 401
     assert called == []
+
+
+def test_tunnel_visitors_are_not_treated_as_the_laptop():
+    """cloudflared connects from 127.0.0.1 and passes the visitor's address in CF-Connecting-IP."""
+    from types import SimpleNamespace as NS
+    via_tunnel = NS(client=NS(host="127.0.0.1"), headers={"cf-connecting-ip": "203.0.113.5"})
+    on_laptop = NS(client=NS(host="127.0.0.1"), headers={})
+    on_wifi_faking_it = NS(client=NS(host="192.168.1.20"), headers={"cf-connecting-ip": "127.0.0.1"})
+    assert auth_api.client_ip(via_tunnel) == "203.0.113.5"
+    assert auth_api.client_ip(on_laptop) == "127.0.0.1"
+    assert auth_api.client_ip(on_wifi_faking_it) == "192.168.1.20"

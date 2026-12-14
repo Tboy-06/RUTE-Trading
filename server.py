@@ -18,10 +18,7 @@ from fastapi.responses import FileResponse, JSONResponse
 
 from scanner import run_full_scan, get_latest_scan, scan_asset
 from market_data import WATCHLIST, get_current_price
-from rute_pulse import RutePulse
 from rute_news_lens import RuteNewsLens
-from rute_connect import RuteConnect
-from rute_visuals import RuteVisuals
 import tunnel_manager
 from mtf_engine import get_mtf_matrix
 from trade_journal import TradeJournal
@@ -147,12 +144,6 @@ def get_watchlist():
     return WATCHLIST
 
 
-@app.get("/api/pulse")
-def get_system_pulse():
-    """RutePulse: Real-time background process lineage and RAM/CPU watchdog."""
-    return RutePulse.get_system_pulse()
-
-
 @app.get("/api/macro-news")
 def get_macro_news():
     """RuteNewsLens: Live financial RSS headlines and real-time CBOE VIX volatility regime."""
@@ -160,12 +151,6 @@ def get_macro_news():
         "headlines": RuteNewsLens.get_live_headlines(),
         "regime": RuteNewsLens.evaluate_market_regime()
     }
-
-
-@app.get("/api/connect")
-def get_connect_manifest():
-    """RuteConnect: Pairing codes and cellular remote tunnel instructions."""
-    return RuteConnect.get_connection_manifest(port=8080)
 
 
 def _scan_interval(interval: str) -> str:

@@ -137,3 +137,9 @@ def test_tickers_outside_the_catalog_get_a_real_market_type(client, monkeypatch)
     client.get("/api/scan/custom?symbol=USDNGN=X")
     client.get("/api/asset/WIFX-USD")
     assert seen == {"NFLX": "stock", "USDNGN=X": "forex", "WIFX-USD": "crypto"}
+
+
+def test_old_unused_endpoints_are_gone(client):
+    """They showed process and host details to any signed-in user and no page used them."""
+    assert client.get("/api/pulse").status_code == 404
+    assert client.get("/api/connect").status_code == 404
