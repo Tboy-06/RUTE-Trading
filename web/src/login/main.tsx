@@ -69,7 +69,7 @@ function Login() {
 
   const c = COPY[mode];
   return (
-    <AppShell variant="wash">
+    <AppShell>
     <Center height="100%" padding={4}>
       <Card width="100%" maxWidth={420}>
         <form onSubmit={submit} noValidate>
