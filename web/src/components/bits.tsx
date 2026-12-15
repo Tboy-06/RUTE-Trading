@@ -1,12 +1,14 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 // Small pieces shared by the pages.
-import type { ReactNode } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import type { ReactNode, Ref } from 'react';
 import { Card } from '@astryxdesign/core/Card';
 import { VStack } from '@astryxdesign/core/VStack';
 import { HStack } from '@astryxdesign/core/HStack';
 import { Heading } from '@astryxdesign/core/Heading';
 import { Text } from '@astryxdesign/core/Text';
 import { fmtR, toneOf } from '../lib/format';
+import { tweenNumber } from '../lib/motion';
 
 const TONE_COLOR = {
   success: 'var(--color-text-success)',
@@ -18,11 +20,12 @@ const TONE_COLOR = {
 export type ToneName = keyof typeof TONE_COLOR;
 
 /** Text in a status colour: green for gains, red for losses, amber for warnings. */
-export function Toned({ tone, children, type = 'body', weight, tabular }: {
+export function Toned({ tone, children, type = 'body', weight, tabular, textRef }: {
   tone: ToneName; children: ReactNode; type?: 'body' | 'supporting' | 'large' | 'display-3'; weight?: 'medium' | 'semibold' | 'bold'; tabular?: boolean;
+  textRef?: Ref<HTMLElement>;
 }) {
   return (
-    <Text type={type} weight={weight} hasTabularNumbers={tabular} color={tone === 'neutral' ? 'secondary' : undefined}
+    <Text ref={textRef as any} type={type} weight={weight} hasTabularNumbers={tabular} color={tone === 'neutral' ? 'secondary' : undefined}
       style={TONE_COLOR[tone] ? { color: TONE_COLOR[tone] } : undefined}>
       {children}
     </Text>
@@ -93,3 +96,23 @@ export const GRADE = {
   riskier: { label: 'Riskier option', dot: 'warning' as const },
   avoid: { label: 'Not recommended', dot: 'neutral' as const },
 };
+
+/** A number that rolls to its new value instead of jumping (the React Bits "Count Up" idea, on Anime.js).
+ *  React renders the first value once; later values are painted by the tween, so React never fights it. */
+export function RollingNumber({ value, format, tone = 'neutral', type = 'body', weight, plain = false }: {
+  value: number; format: (v: number) => string; tone?: ToneName; type?: 'body' | 'supporting' | 'large' | 'display-3';
+  weight?: 'medium' | 'semibold' | 'bold'; plain?: boolean;
+}) {
+  const el = useRef<HTMLElement>(null);
+  const shown = useRef(value);
+  const [first] = useState(() => format(value));
+  const fmtRef = useRef(format);
+  fmtRef.current = format;
+  useEffect(() => {
+    const from = shown.current;
+    shown.current = value;
+    return tweenNumber(from, value, (v) => { if (el.current) el.current.textContent = fmtRef.current(v); });
+  }, [value]);
+  if (plain) return <Text ref={el as any} type={type} weight={weight} hasTabularNumbers>{first}</Text>;
+  return <Toned tone={tone} type={type} weight={weight} tabular textRef={el}>{first}</Toned>;
+}

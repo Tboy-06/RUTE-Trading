@@ -12,9 +12,10 @@ const SHOWN = 60;
 
 type Levels = { entry?: number; sl?: number; tp1?: number };
 
-export function MiniChart({ symbol, interval, levels }: { symbol: string; interval: string; levels: Levels }) {
+export function MiniChart({ symbol, interval, levels, live }: { symbol: string; interval: string; levels: Levels; live?: any[] }) {
   const { token } = useTheme();
   const box = useRef<HTMLDivElement>(null);
+  const seriesRef = useRef<{ series: any; lastTime: number } | null>(null);
   const [problem, setProblem] = useState('');
 
   useEffect(() => {
@@ -41,6 +42,7 @@ export function MiniChart({ symbol, interval, levels }: { symbol: string; interv
           priceFormat: { type: 'price', precision, minMove: 1 / 10 ** precision },
         });
         series.setData(data.candles);
+        seriesRef.current = { series, lastTime: data.candles[data.candles.length - 1].time };
         const line = (price: unknown, color: string, title: string) => {
           if (price === null || price === undefined || isNaN(Number(price))) return;
           series.createPriceLine({ price: Number(price), color, lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title });
@@ -57,8 +59,18 @@ export function MiniChart({ symbol, interval, levels }: { symbol: string; interv
         if (!gone) setProblem(errorText(e));
       }
     })();
-    return () => { gone = true; chart?.remove(); };
+    return () => { gone = true; seriesRef.current = null; chart?.remove(); };
   }, [symbol, interval, levels.entry, levels.sl, levels.tp1, token]);
+
+  // New prices while the dialog is open: move the last candle, or add one when a candle closes.
+  useEffect(() => {
+    const cur = seriesRef.current;
+    if (!cur || !live?.length) return;
+    for (const c of live) {
+      if (c.time < cur.lastTime) continue;
+      try { cur.series.update(c); cur.lastTime = c.time; } catch { /* a gap: the next open redraws */ }
+    }
+  }, [live]);
 
   if (problem) return <Text type="supporting" color="secondary">{problem}</Text>;
   return (

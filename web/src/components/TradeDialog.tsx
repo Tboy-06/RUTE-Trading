@@ -16,9 +16,11 @@ import { MetadataList, MetadataListItem } from '@astryxdesign/core/MetadataList'
 import { Spinner } from '@astryxdesign/core/Spinner';
 import { CheckCircleIcon, ExclamationTriangleIcon, NoSymbolIcon } from '@heroicons/react/24/outline';
 import { useRute } from '../app/rute';
-import { ApiError, errorText, post } from '../lib/api';
-import { fmtMoney, fmtPrice } from '../lib/format';
-import { Side, Toned } from './bits';
+import { api, ApiError, errorText, post } from '../lib/api';
+import { fmtMoney, fmtPrice, fmtR } from '../lib/format';
+import { reducedMotion } from '../lib/motion';
+import { StatusDot } from '@astryxdesign/core/StatusDot';
+import { RollingNumber, Side, Toned } from './bits';
 import { RRuler } from './RRuler';
 import { MiniChart } from './MiniChart';
 
@@ -50,14 +52,36 @@ export function TradeDialog() {
   const [error, setError] = useState('');
   const [ack, setAck] = useState(false);
   const [placing, setPlacing] = useState(false);
+  // Live while the box is open: the last few candles every 5 seconds.
+  const [live, setLive] = useState<{ price: number; candles: any[] } | null>(null);
 
   useEffect(() => {
     if (!trade) return;
     setResult(null);
     setError('');
     setAck(false);
+    setLive(null);
     post('/api/trade/check', trade).then(setResult).catch((e) => setError(errorText(e)));
   }, [trade]);
+
+  const liveSymbol = result?.setup?.symbol || '';
+  const liveInterval = result?.setup?.interval || trade?.interval || '1h';
+  useEffect(() => {
+    if (!trade || !liveSymbol) return;
+    let gone = false;
+    const pull = async () => {
+      if (document.hidden) return;
+      try {
+        const d = await api(`/api/chart/${encodeURIComponent(liveSymbol)}/live?interval=${encodeURIComponent(liveInterval)}`);
+        const candles = d.candles || [];
+        if (!gone && candles.length) setLive({ price: candles[candles.length - 1].close, candles });
+      } catch {
+        /* the next pull tries again */
+      }
+    };
+    const id = window.setInterval(pull, 5000);
+    return () => { gone = true; window.clearInterval(id); };
+  }, [trade, liveSymbol, liveInterval]);
 
   const place = async () => {
     if (!trade || !result) return;
@@ -84,6 +108,12 @@ export function TradeDialog() {
   const passed = checks.filter((c) => c.level === 'PASS');
   const sum = result?.summary;
   const sizing = result?.sizing || {};
+  const price: number | null = live?.price ?? result?.live_price ?? null;
+  const risk = Math.abs((s.entry ?? 0) - (s.sl ?? 0));
+  const buy = s.action === 'BUY';
+  const nowR = price !== null && risk > 0 ? ((price - s.entry) / risk) * (buy ? 1 : -1) : null;
+  const pastStop = price !== null && s.sl ? (buy ? price <= s.sl : price >= s.sl) : false;
+  const pastTarget = price !== null && s.tp1 ? (buy ? price >= s.tp1 : price <= s.tp1) : false;
 
   return (
     <Dialog isOpen={!!trade} onOpenChange={(o) => { if (!o) closeTrade(); }} width={560} purpose="form">
@@ -98,21 +128,29 @@ export function TradeDialog() {
         {result ? (
           <VStack gap={4}>
             <MetadataList columns={4}>
-              <MetadataListItem label="Live"><Text hasTabularNumbers>{fmtPrice(result.live_price)}</Text></MetadataListItem>
+              <MetadataListItem label="Live"><RollingNumber plain value={price ?? 0} format={fmtPrice} /></MetadataListItem>
               <MetadataListItem label="Entry"><Text hasTabularNumbers>{fmtPrice(s.entry)}</Text></MetadataListItem>
               <MetadataListItem label="Stop"><Text hasTabularNumbers>{fmtPrice(s.sl)}</Text></MetadataListItem>
               <MetadataListItem label="Target"><Text hasTabularNumbers>{fmtPrice(s.tp1)}</Text></MetadataListItem>
             </MetadataList>
-            <RRuler action={s.action} entry={s.entry} sl={s.sl} tp1={s.tp1} tp2={s.tp2} price={result.live_price} size="lg" />
-            <MiniChart symbol={s.symbol || trade?.symbol || ''} interval={s.interval || trade?.interval || '1h'}
-              levels={{ entry: s.entry, sl: s.sl, tp1: s.tp1 }} />
+            <RRuler action={s.action} entry={s.entry} sl={s.sl} tp1={s.tp1} tp2={s.tp2} price={price} size="lg" />
+            {nowR !== null ? (
+              <HStack gap={2} vAlign="center" wrap="wrap">
+                <StatusDot variant="success" label="Live" isPulsing={!reducedMotion()} />
+                <Text type="supporting" color="secondary">Price now</Text>
+                <RollingNumber value={nowR} format={(v) => fmtR(v)} tone={nowR > 0.005 ? 'success' : nowR < -0.005 ? 'error' : 'neutral'} type="supporting" weight="semibold" />
+                <Text type="supporting" color="secondary">{nowR >= 0 ? "in the trade's favour" : 'against the trade'}, updated every 5 seconds</Text>
+              </HStack>
+            ) : null}
+            {pastStop ? <Banner status="error" title="Price has reached the stop" description="Placing the trade now would be blocked: it would lose straight away." /> : null}
+            {!pastStop && pastTarget ? <Banner status="warning" title="Price has already reached the target" description="The move has happened. Placing the trade now would be blocked." /> : null}
+            <MiniChart symbol={s.symbol || trade?.symbol || ''} interval={liveInterval}
+              levels={{ entry: s.entry, sl: s.sl, tp1: s.tp1 }} live={live?.candles} />
             {sum ? (
-              <HStack gap={2} wrap="wrap">
-                <Toned tone={sum.block ? 'error' : 'neutral'}>{sum.block} blocking</Toned>
-                <Text color="secondary">,</Text>
-                <Toned tone={sum.warn ? 'warning' : 'neutral'}>{sum.warn} warning{sum.warn === 1 ? '' : 's'}</Toned>
-                <Text color="secondary">,</Text>
-                <Toned tone={sum.pass ? 'success' : 'neutral'}>{sum.pass} passed</Toned>
+              <HStack gap={1} wrap="wrap">
+                <Toned tone={sum.block ? 'error' : 'neutral'}>{`${sum.block} blocking,`}</Toned>
+                <Toned tone={sum.warn ? 'warning' : 'neutral'}>{`${sum.warn} warning${sum.warn === 1 ? '' : 's'},`}</Toned>
+                <Toned tone={sum.pass ? 'success' : 'neutral'}>{`${sum.pass} passed`}</Toned>
               </HStack>
             ) : null}
             {sizing.qty ? (
@@ -136,7 +174,7 @@ export function TradeDialog() {
               <Button label={result.can_trade ? 'Cancel' : 'Close'} variant="ghost" onClick={closeTrade} />
               {result.can_trade ? <Button label="Place paper trade" variant="primary" isLoading={placing} onClick={place} /> : null}
             </HStack>
-            <Text type="supporting" color="secondary">Paper trading only. Not financial advice.</Text>
+            <Text type="supporting" color="secondary">The checks run again at the live price when you place the trade. Paper trading only. Not financial advice.</Text>
           </VStack>
         ) : null}
       </VStack>
