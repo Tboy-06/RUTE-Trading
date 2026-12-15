@@ -12,6 +12,7 @@ import { Icon } from '@astryxdesign/core/Icon';
 import { Selector } from '@astryxdesign/core/Selector';
 import { StatusDot } from '@astryxdesign/core/StatusDot';
 import { Spinner } from '@astryxdesign/core/Spinner';
+import { useMediaQuery } from '@astryxdesign/core/hooks';
 import {
   ArrowPathIcon, ArrowRightStartOnRectangleIcon, BanknotesIcon, BeakerIcon, BookOpenIcon, ChartBarSquareIcon,
   Cog6ToothIcon, PresentationChartLineIcon, QuestionMarkCircleIcon, QueueListIcon, SpeakerWaveIcon,
@@ -23,6 +24,7 @@ import { labelInterval, sentence, timeOf } from './lib/format';
 import { post } from './lib/api';
 import { TradeDialog } from './components/TradeDialog';
 import { Toned } from './components/bits';
+import { QuickFind } from './components/QuickFind';
 
 // After an update the old page files are gone: a page left open reloads once to get the new ones.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -131,6 +133,8 @@ function CurrentPage() {
 
 export default function App() {
   const { page, go, user, interval, changeInterval, triggerScan, scanning, sound, setSound } = useRute();
+  // Phones: the scan button shrinks to its icon so the top bar fits (768px is Astryx's md breakpoint).
+  const isPhone = useMediaQuery('(max-width: 767px)');
 
   const logout = async () => {
     try { await post('/api/auth/logout'); } finally { location.href = '/login.html'; }
@@ -173,13 +177,14 @@ export default function App() {
       }
       endContent={
         <HStack gap={2} vAlign="center">
+          <QuickFind pages={NAV.flat()} />
           <Selector label="Candle size" isLabelHidden size="sm" options={CANDLES} value={interval}
             onChange={(v) => v && changeInterval(v)} />
           <IconButton label={sound ? 'Sound on for new setups' : 'Sound off'} tooltip={sound ? 'Sound on for new setups' : 'Sound off'}
             variant="ghost" size="sm" icon={<Icon icon={sound ? SpeakerWaveIcon : SpeakerXMarkIcon} />}
             onClick={() => setSound(!sound)} />
-          <Button label="Scan now" size="sm" icon={<Icon icon={ArrowPathIcon} />} isLoading={scanning}
-            onClick={() => void triggerScan(true)} />
+          <Button label="Scan now" size="sm" icon={<Icon icon={ArrowPathIcon} />} isLoading={scanning} isIconOnly={isPhone}
+            tooltip={isPhone ? 'Scan now' : undefined} onClick={() => void triggerScan(true)} />
         </HStack>
       }
     />

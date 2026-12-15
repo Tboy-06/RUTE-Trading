@@ -1,0 +1,1 @@
+import{At as e,Fi as t,Mt as n,Pi as r,ms as i}from"./Card-CoIGs_vv.js";function a(a,o={}){if(!i(a))return null;if(!(o.touchRelease===!0||e()))return{duration:0,easing:`linear`};a!=null&&t();let s=a==null?r.curve:n(a,r.curve);return{duration:r.durationMs,easing:`cubic-bezier(${s.join(`, `)})`}}export{a as t};

@@ -36,4 +36,11 @@ npm run build     # writes the built pages into ../static; commit them
 - **The R ruler** (`src/components/RRuler.tsx`) is the one bold element: every setup draws its stop (1R) and
   targets on one scale, with a marker for the price now.
 
+- **Motion only answers something:** the ruler grows out of the entry once, the price dot glides to each new
+  price, and changing figures count to their new value (Anime.js, the only animation library). Reduced-motion
+  settings turn all of it off.
+- **Borrowed patterns, rebuilt with Astryx:** trend lines in Markets and a green/red balance curve (Bklit's
+  sparkline and profit/loss line), Ctrl+K quick find, sortable columns and loading placeholders (shadcn/ui's
+  command menu, data table and skeleton). No Tailwind or second component library was added.
+
 The theme lives in `src/themes/rute/ruteTheme.ts`. After changing it, run `npx astryx theme build src/themes/rute/ruteTheme.ts`.

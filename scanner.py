@@ -46,6 +46,8 @@ _SCANS: Dict[str, Dict[str, Any]] = {}
 _QUEUED: set = set()        # candle sizes waiting for the running scan to finish
 _RUNNING: Dict[str, Any] = {"interval": None}
 
+SPARK_POINTS = 24   # recent closes sent with each market, for the sparkline on the Markets page
+
 BACKTEST_KEYS = ("win_rate", "loss_rate", "profit_factor", "total_trades", "max_drawdown_pct",
                  "avg_r", "total_r", "max_drawdown_r", "proven")
 
@@ -203,6 +205,7 @@ def scan_asset(symbol: str, asset_info: Dict[str, Any], interval: str = "1h", in
         "best_setup": best_setup,
         "strategies": strategy_results,
         "candles": recent_candles,
+        "spark": [round(float(v), 10) for v in df_full["close"].tail(SPARK_POINTS)],
         "mtf": mtf_data,
         "market_open": is_market_open(asset_type),
         "min_backtest_trades": MIN_BACKTEST_TRADES,

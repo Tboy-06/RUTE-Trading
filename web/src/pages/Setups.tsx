@@ -13,6 +13,7 @@ import { Icon } from '@astryxdesign/core/Icon';
 import { StatusDot } from '@astryxdesign/core/StatusDot';
 import { List, ListItem } from '@astryxdesign/core/List';
 import { EmptyState } from '@astryxdesign/core/EmptyState';
+import { Skeleton } from '@astryxdesign/core/Skeleton';
 import { Collapsible } from '@astryxdesign/core/Collapsible';
 import { MetadataList, MetadataListItem } from '@astryxdesign/core/MetadataList';
 import { Token } from '@astryxdesign/core/Token';
@@ -138,6 +139,37 @@ function GroupHead({ title, count, text }: { title: string; count: number; text:
 
 const CARD_GRID = { minWidth: 320, repeat: 'fill' as const };
 
+// While a scan runs, show the shape of the page to come (the shadcn skeleton idea) instead of an empty box.
+function SetupsLoading({ title, text }: { title: string; text: string }) {
+  return (
+    <VStack gap={4} role="status" aria-live="polite">
+      <VStack gap={1}>
+        <Heading level={2}>{title}</Heading>
+        <Text color="secondary">{text}</Text>
+      </VStack>
+      <Card>
+        <VStack gap={3} aria-hidden="true">
+          <Skeleton width="40%" height={28} />
+          <Skeleton width="65%" height={16} index={1} />
+          <Skeleton height={44} index={2} />
+          <Skeleton width="85%" height={16} index={3} />
+        </VStack>
+      </Card>
+      <Grid columns={CARD_GRID} gap={4}>
+        {[0, 1, 2].map((i) => (
+          <Card key={i}>
+            <VStack gap={3} aria-hidden="true">
+              <Skeleton width="55%" height={20} index={i + 4} />
+              <Skeleton height={36} index={i + 5} />
+              <Skeleton width="70%" height={14} index={i + 6} />
+            </VStack>
+          </Card>
+        ))}
+      </Grid>
+    </VStack>
+  );
+}
+
 export default function Setups() {
   const { scan, regime, headlines, go, notify, reloadScanLists } = useRute();
   const [lists, setLists] = useState<Lists>({ watchlist: [], blacklist: [] });
@@ -172,10 +204,10 @@ export default function Setups() {
 
   let body;
   if (!scan) {
-    body = <Card><EmptyState title="Scanning markets" description="The first scan of the day can take a minute." /></Card>;
+    body = <SetupsLoading title="Scanning markets" text="The first scan of the day can take a minute. The setups appear here by themselves." />;
   } else if (scan.pending) {
-    body = <Card><EmptyState title={`Scanning ${labelInterval(scan.interval)} candles`}
-      description="Another scan is still running. This one starts as soon as it ends, usually within a minute or two. The page updates by itself." /></Card>;
+    body = <SetupsLoading title={`Scanning ${labelInterval(scan.interval)} candles`}
+      text="Another scan is still running. This one starts as soon as it ends, usually within a minute or two. The page updates by itself." />;
   } else if (!setups.length) {
     body = <Card><EmptyState title="No setups right now"
       description="A setup is listed when a strategy signals on a market where it has a backtest record. Closed markets and hidden markets are left out. The next scan runs automatically." /></Card>;

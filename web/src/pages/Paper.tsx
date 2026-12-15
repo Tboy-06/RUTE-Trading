@@ -38,19 +38,27 @@ function Curve({ points, mult }: { points: any[]; mult: number }) {
       const opts: any = chartOptions(c, true);
       opts.grid.vertLines = { visible: false };
       chart = L.createChart(box.current, opts);
-      const line = token('--color-data-categorical-blue');
-      const area = chart.addSeries(L.AreaSeries, {
-        lineColor: line, topColor: line, bottomColor: 'transparent', lineWidth: 2,
+      // Profit and loss colouring (the Bklit "profit-loss line" idea): green above the starting balance, red below.
+      const start = points[0].equity * mult;
+      const fill = (hex: string, alpha: number) => {
+        const h = hex.replace('#', '').slice(0, 6);
+        const n = parseInt(h, 16);
+        return isNaN(n) || h.length < 6 ? 'transparent' : `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
+      };
+      const curve = chart.addSeries(L.BaselineSeries, {
+        baseValue: { type: 'price', price: start },
+        topLineColor: c.up, topFillColor1: fill(c.up, 0.22), topFillColor2: fill(c.up, 0.02),
+        bottomLineColor: c.down, bottomFillColor1: fill(c.down, 0.02), bottomFillColor2: fill(c.down, 0.22),
+        lineWidth: 2,
         priceFormat: { type: 'price', precision: mult > 1 ? 0 : 2, minMove: mult > 1 ? 1 : 0.01 },
       });
-      area.applyOptions({ topColor: `color-mix(in srgb, ${line} 18%, transparent)` });
-      area.setData(points.map((p) => ({ time: p.time, value: p.equity * mult })));
-      area.createPriceLine({ price: points[0].equity * mult, color: c.text, lineWidth: 1, lineStyle: 2, axisLabelVisible: false, title: 'Start' });
+      curve.setData(points.map((p) => ({ time: p.time, value: p.equity * mult })));
+      curve.createPriceLine({ price: start, color: c.text, lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: 'Start' });
       whenSized(box.current, () => chart.timeScale().fitContent());
     }).catch(() => undefined);
     return () => { gone = true; chart?.remove(); };
   }, [points, mult, token]);
-  return <VStack height={280} ref={box as any} role="img" aria-label="Balance after each closed trade" />;
+  return <VStack height={280} ref={box as any} role="img" aria-label="Balance after each closed trade: green above the starting balance, red below it" />;
 }
 
 function GroupTable({ title, rows, money }: { title: string; rows: any[]; money: (v: unknown) => string }) {

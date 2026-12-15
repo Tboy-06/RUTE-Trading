@@ -1,1 +1,0 @@
-import{At as e,Mt as t,Ni as n,Pi as r,ps as i}from"./Card-CaiK56lP.js";function a(a,o={}){if(!i(a))return null;if(!(o.touchRelease===!0||e()))return{duration:0,easing:`linear`};a!=null&&r();let s=a==null?n.curve:t(a,n.curve);return{duration:n.durationMs,easing:`cubic-bezier(${s.join(`, `)})`}}export{a as t};
