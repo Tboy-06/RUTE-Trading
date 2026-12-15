@@ -27,7 +27,15 @@ npm run build     # writes the built pages into ../static; commit them
 
 ## The look, and why
 
-- **Harbour blue** (`#10202A` family) instead of black: a calm night background for long evening sessions.
+- **Harbour glass** instead of flat black: frosted glass panels (`backdrop-filter`, a moonlit tint and a lit
+  top edge) over a deep harbour night with a fine dot grid. All of it is in the theme's `components`, so every
+  card, the dialog, menus and the switches pick it up; nothing is styled page by page.
+- **The light behind the glass follows the latest verdict** (`src/lib/ambient.ts`): the market's mood from the
+  VIX (calm green, normal blue, high amber), and while a trade is checked, that check (green clear, amber
+  warnings, red blocked). It is a registered CSS colour, so it fades from one mood to the next.
+- **The trade check's verdict is the main thing in the trade box** (`src/components/Verdict.tsx`): a ring that
+  fills to the share of checks passed, in the verdict's colour, with one plain line of advice. The doctor notes
+  that the verdict panes replace the card's edge and shadow; that is on purpose.
 - **Paper is the accent** (`#F1ECE2`): main actions and the current selection look like paper, because RUTE is a
   paper-trading desk. It is never used as decoration.
 - **Traffic-light meanings stay fixed:** green is a gain, red a loss, amber a risk. Nothing else uses them.
@@ -38,8 +46,12 @@ npm run build     # writes the built pages into ../static; commit them
   drag them, or select one and use the arrow keys.
 
 - **Motion only answers something:** the ruler grows out of the entry once, the price dot glides to each new
-  price, and changing figures count to their new value (Anime.js, the only animation library). Reduced-motion
-  settings turn all of it off.
+  price, and changing figures count to their new value (Anime.js, the only animation library). A new page
+  slides in from the side you moved towards and the side menu's lit pane glides to it (`src/lib/pageTransition.ts`,
+  View Transitions, after Modern Web Guidance); the candle size is a glass switch whose pane slides (Astryx's
+  segmented control, wide screens). Reduced-motion settings turn all of it off.
+- **Touch screens:** under a finger (phones, iPads) every control is at least 40px tall and the main ones 44px,
+  through a theme adaptation. Checked at 360, 412, 768, 1024, 1280 and 1440 wide with no sideways scrolling.
 - **Borrowed patterns, rebuilt with Astryx:** trend lines in Markets and a green/red balance curve (Bklit's
   sparkline and profit/loss line), Ctrl+K quick find, sortable columns and loading placeholders (shadcn/ui's
   command menu, data table and skeleton). No Tailwind or second component library was added.

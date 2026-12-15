@@ -243,7 +243,7 @@ export default function Lab() {
   return (
     <VStack gap={6}>
       <PageHead title="Strategy lab">
-        Tune the built-in strategies on one market, or build your own from simple rules. Every change has to prove itself on data it has not seen.
+        Tune a strategy on one market, or build your own. Every change must prove itself on unseen data.
       </PageHead>
       {error ? <Banner status="error" title="The lab did not load" description={error} /> : null}
       {lab ? <><Tune lab={lab} reload={() => void load()} /><Custom lab={lab} reload={() => void load()} /></> : (!error ? <Spinner aria-label="Loading" /> : null)}

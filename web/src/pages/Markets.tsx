@@ -115,8 +115,8 @@ export default function Markets() {
   return (
     <VStack gap={6}>
       <PageHead title="Markets">
-        {(scan?.all_results || []).length} markets from the last scan, with the strategies' combined bias.
-        {isPhone ? ' Tap a market to open its chart.' : ' Each trend line covers the last 24 candles. Win rate is the average of the proven strategies signalling now.'}
+        {(scan?.all_results || []).length} markets from the last scan.
+        {isPhone ? ' Tap one to open its chart.' : ' Trend lines show the last 24 candles.'}
       </PageHead>
       <HStack gap={3} hAlign="between" vAlign="end" wrap="wrap">
         <Selector label="Market type" isLabelHidden options={CATEGORIES} value={category} width={240}

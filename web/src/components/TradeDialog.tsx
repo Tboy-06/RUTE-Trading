@@ -22,10 +22,12 @@ import { fmtMoney, fmtPrice, fmtR } from '../lib/format';
 import { reducedMotion, tweenNumber } from '../lib/motion';
 import { StatusDot } from '@astryxdesign/core/StatusDot';
 import { useMediaQuery } from '@astryxdesign/core/hooks';
-import { RollingNumber, Side, Toned } from './bits';
+import { RollingNumber, Side } from './bits';
 import { RRuler } from './RRuler';
 import type { Levels } from './RRuler';
 import { MiniChart } from './MiniChart';
+import { Verdict, verdictOf } from './Verdict';
+import { setTradeVerdict } from '../lib/ambient';
 
 const LEVEL: Record<string, { icon: typeof CheckCircleIcon; color: 'success' | 'warning' | 'error'; word: string }> = {
   BLOCK: { icon: NoSymbolIcon, color: 'error', word: 'Blocks the trade' },
@@ -75,6 +77,12 @@ export function TradeDialog() {
     touched.current = false;
     post('/api/trade/check', trade).then(setResult).catch((e) => setError(errorText(e)));
   }, [trade]);
+
+  // The light behind the glass takes the verdict's colour while the box is open.
+  useEffect(() => {
+    setTradeVerdict(trade && result?.summary ? verdictOf(result.summary, !!result.can_trade) : null);
+  }, [trade, result]);
+  useEffect(() => () => setTradeVerdict(null), []);
 
   // Run the checks again for your levels, once you stop moving them.
   useEffect(() => {
@@ -176,10 +184,11 @@ export function TradeDialog() {
       <VStack gap={4} padding={4}>
         {error ? <Banner status="error" title="The check did not run" description={error} /> : null}
         {!result && !error ? (
-          <HStack gap={2} vAlign="center"><Spinner aria-label="Checking" /><Text color="secondary">Running 24 checks against the live price</Text></HStack>
+          <HStack gap={2} vAlign="center"><Spinner aria-label="Checking" /><Text color="secondary">Checking at the live price</Text></HStack>
         ) : null}
         {result ? (
           <VStack gap={4}>
+            {sum ? <Verdict pass={sum.pass} warn={sum.warn} block={sum.block} canTrade={!!result.can_trade} isChecking={rechecking} /> : null}
             <MetadataList columns={isPhone ? 2 : 4}>
               <MetadataListItem label="Live"><RollingNumber plain value={price ?? 0} format={fmtPrice} /></MetadataListItem>
               <MetadataListItem label="Entry"><Text hasTabularNumbers>{fmtPrice(s.entry)}</Text></MetadataListItem>
@@ -197,7 +206,7 @@ export function TradeDialog() {
               </HStack>
             ) : (
               <Text type="supporting" color="secondary">
-                {rechecking ? 'Checking the strategy\'s levels' : 'Drag the stop or the target to practise your own levels, or select one and use the arrow keys.'}
+                {rechecking ? 'Checking the strategy\'s levels' : 'Drag the stop or target to try your own levels'}
               </Text>
             )}
             {nowR !== null ? (
@@ -212,13 +221,6 @@ export function TradeDialog() {
             {!pastStop && pastTarget ? <Banner status="warning" title="Price has already reached the target" description="The move has happened. Placing the trade now would be blocked." /> : null}
             <MiniChart symbol={s.symbol || trade?.symbol || ''} interval={liveInterval}
               levels={{ entry: s.entry, sl: lv.sl, tp1: lv.tp1 }} live={live?.candles} />
-            {sum ? (
-              <HStack gap={1} wrap="wrap">
-                <Toned tone={sum.block ? 'error' : 'neutral'}>{`${sum.block} blocking,`}</Toned>
-                <Toned tone={sum.warn ? 'warning' : 'neutral'}>{`${sum.warn} warning${sum.warn === 1 ? '' : 's'},`}</Toned>
-                <Toned tone={sum.pass ? 'success' : 'neutral'}>{`${sum.pass} passed`}</Toned>
-              </HStack>
-            ) : null}
             {sizing.qty ? (
               <Text type="supporting" color="secondary" hasTabularNumbers>
                 Size {sizing.qty} units, worth {fmtMoney(sizing.notional)}, with {fmtMoney(sizing.risk_amount)} at risk
@@ -230,9 +232,6 @@ export function TradeDialog() {
                 <Checks items={passed} />
               </Collapsible>
             ) : null}
-            {!result.can_trade ? (
-              <Banner status="error" title="Blocked" description="Fix the items marked in red, or pick another setup." />
-            ) : null}
             {result.can_trade && result.needs_ack ? (
               <CheckboxInput label="I read the warnings and still want this trade" value={ack} onChange={setAck} />
             ) : null}
@@ -240,7 +239,7 @@ export function TradeDialog() {
               <Button label={result.can_trade ? 'Cancel' : 'Close'} variant="ghost" onClick={closeTrade} />
               {result.can_trade ? <Button label="Place paper trade" variant="primary" isLoading={placing} isDisabled={rechecking} onClick={place} /> : null}
             </HStack>
-            <Text type="supporting" color="secondary">The checks run again at the live price when you place the trade. Paper trading only. Not financial advice.</Text>
+            <Text type="supporting" color="secondary">Paper trading only. Not financial advice.</Text>
           </VStack>
         ) : null}
       </VStack>

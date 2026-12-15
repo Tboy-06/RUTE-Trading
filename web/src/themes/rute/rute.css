@@ -192,11 +192,11 @@
     --color-syntax-diff-header: transparent;
     --color-syntax-added-marker: var(--color-syntax-punctuation);
     --color-syntax-removed-marker: var(--color-syntax-punctuation);
-    --color-background-surface: light-dark(#12232F, #12232F);
-    --color-background-body: light-dark(#0E1B24, #0E1B24);
-    --color-background-card: light-dark(#172C3A, #172C3A);
-    --color-background-popover: light-dark(#1A3140, #1A3140);
-    --color-background-muted: light-dark(#1C3443, #1C3443);
+    --color-background-surface: light-dark(#D6E6FF08, #D6E6FF08);
+    --color-background-body: light-dark(#0A1620, #0A1620);
+    --color-background-card: light-dark(#D6E6FF0F, #D6E6FF0F);
+    --color-background-popover: light-dark(#132A38F2, #132A38F2);
+    --color-background-muted: light-dark(#D6E6FF1A, #D6E6FF1A);
     --color-accent: light-dark(#F1ECE2, #F1ECE2);
     --color-accent-muted: light-dark(#F1ECE21F, #F1ECE21F);
     --color-neutral: light-dark(#0000000F, #ffffff1A);
@@ -234,7 +234,7 @@
     --color-success-muted: light-dark(#4CC38A2E, #4CC38A2E);
     --color-error-muted: light-dark(#F06A5F2E, #F06A5F2E);
     --color-warning-muted: light-dark(#E8A93B2E, #E8A93B2E);
-    --color-border: light-dark(#E4ECEF17, #E4ECEF17);
+    --color-border: light-dark(#D6E6FF24, #D6E6FF24);
     --color-border-emphasized: light-dark(#E4ECEF29, #E4ECEF29);
     --color-border-control: light-dark(#E4ECEF3D, #E4ECEF3D);
     --color-skeleton: light-dark(#d4d4d4, #525252);
@@ -500,6 +500,10 @@
 
   .astryx-segmented-control {
     padding: var(--spacing-1);
+    background-color: #D6E6FF0F;
+    -webkit-backdrop-filter: blur(18px) saturate(150%);
+    backdrop-filter: blur(18px) saturate(150%);
+    box-shadow: inset 0 0 0 1px #D6E6FF24;
     --_segmented-control-padding: var(--spacing-1);
   }
 
@@ -520,7 +524,7 @@
   }
 
   .astryx-segmented-control-item[data-selected="selected"] {
-    box-shadow: none;
+    box-shadow: inset 0 1px 0 #FFFFFF14;
   }
 
   .astryx-switch {
@@ -540,6 +544,11 @@
   }
 
   .astryx-card {
+    background-image: linear-gradient(180deg, #D6E6FF1A, #D6E6FF0F);
+    border-color: #D6E6FF24;
+    -webkit-backdrop-filter: blur(18px) saturate(150%);
+    backdrop-filter: blur(18px) saturate(150%);
+    box-shadow: inset 0 1px 0 #FFFFFF14;
     --astryx-card-padding: var(--spacing-3);
   }
 
@@ -579,8 +588,63 @@
     --color-text-secondary: light-dark(#474747, #b9b9b9);
   }
 
+  .astryx-card[data-variant="verdict-pass"] {
+    border-color: color-mix(in srgb, var(--color-success) 45%, #D6E6FF24);
+    box-shadow: inset 0 1px 0 #FFFFFF14, 0 20px 40px -24px color-mix(in srgb, var(--color-success) 40%, transparent);
+  }
+
+  .astryx-card[data-variant="verdict-warn"] {
+    border-color: color-mix(in srgb, var(--color-warning) 45%, #D6E6FF24);
+    box-shadow: inset 0 1px 0 #FFFFFF14, 0 20px 40px -24px color-mix(in srgb, var(--color-warning) 40%, transparent);
+  }
+
+  .astryx-card[data-variant="verdict-block"] {
+    border-color: color-mix(in srgb, var(--color-error) 45%, #D6E6FF24);
+    box-shadow: inset 0 1px 0 #FFFFFF14, 0 20px 40px -24px color-mix(in srgb, var(--color-error) 40%, transparent);
+  }
+
   .astryx-section {
     --astryx-section-padding: var(--spacing-3);
+  }
+
+  .astryx-app-shell {
+    background: radial-gradient(60% 50% at 92% -8%, color-mix(in srgb, var(--rute-amb, #3B6FB0) 58%, transparent), transparent 70%), radial-gradient(50% 45% at -8% 40%, color-mix(in srgb, var(--rute-amb, #3B6FB0) 26%, #4678D240), transparent 70%), radial-gradient(#D6E4FF12 1px, transparent 1.3px) 0 0 / 22px 22px, #0A1620;
+  }
+
+  .astryx-app-shell-header {
+    background-color: transparent;
+  }
+
+  .astryx-app-shell-sidenav {
+    background-color: transparent;
+  }
+
+  .astryx-dialog {
+    background-image: linear-gradient(180deg, #D6E6FF1A, #D6E6FF0F);
+    border-color: #D6E6FF24;
+    -webkit-backdrop-filter: blur(18px) saturate(150%);
+    backdrop-filter: blur(18px) saturate(150%);
+    background-color: #10222EE0;
+    box-shadow: inset 0 1px 0 #FFFFFF14, var(--shadow-high);
+  }
+
+  .astryx-popover {
+    -webkit-backdrop-filter: blur(18px) saturate(150%);
+    backdrop-filter: blur(18px) saturate(150%);
+  }
+
+  .astryx-selector-popup {
+    -webkit-backdrop-filter: blur(18px) saturate(150%);
+    backdrop-filter: blur(18px) saturate(150%);
+  }
+
+  .astryx-toast {
+    -webkit-backdrop-filter: blur(18px) saturate(150%);
+    backdrop-filter: blur(18px) saturate(150%);
+  }
+
+  .astryx-side-nav-item[data-selected="selected"] {
+    box-shadow: inset 0 1px 0 #FFFFFF14, inset 0 0 0 1px #D6E6FF24;
   }
 
   .astryx-text[data-color="primary"] { color: var(--color-text-primary); }
@@ -715,6 +779,16 @@
   }
   }
 }
+
+@media (pointer: coarse) {
+  @scope ([data-astryx-theme="rute"]) to ([data-astryx-theme]) {
+    :scope:where([data-astryx-theme]) {
+    --size-element-sm: 40px;
+    --size-element-md: 44px;
+    --size-element-lg: 48px;
+  }
+  }
+}
 }
 
 @layer astryx-theme {
@@ -738,11 +812,11 @@
     --color-syntax-removed: color-mix(in srgb, var(--color-error-muted) 25%, transparent);
     --color-syntax-added-marker: var(--color-syntax-punctuation);
     --color-syntax-removed-marker: var(--color-syntax-punctuation);
-    --color-background-surface: light-dark(#12232F, #12232F);
-    --color-background-body: light-dark(#0E1B24, #0E1B24);
-    --color-background-card: light-dark(#172C3A, #172C3A);
-    --color-background-popover: light-dark(#1A3140, #1A3140);
-    --color-background-muted: light-dark(#1C3443, #1C3443);
+    --color-background-surface: light-dark(#D6E6FF08, #D6E6FF08);
+    --color-background-body: light-dark(#0A1620, #0A1620);
+    --color-background-card: light-dark(#D6E6FF0F, #D6E6FF0F);
+    --color-background-popover: light-dark(#132A38F2, #132A38F2);
+    --color-background-muted: light-dark(#D6E6FF1A, #D6E6FF1A);
     --color-accent-muted: light-dark(#F1ECE21F, #F1ECE21F);
     --color-neutral: light-dark(#0000000F, #ffffff1A);
     --color-overlay: light-dark(#00000080, #000000CC);
@@ -774,7 +848,7 @@
     --color-success-muted: light-dark(#4CC38A2E, #4CC38A2E);
     --color-error-muted: light-dark(#F06A5F2E, #F06A5F2E);
     --color-warning-muted: light-dark(#E8A93B2E, #E8A93B2E);
-    --color-border: light-dark(#E4ECEF17, #E4ECEF17);
+    --color-border: light-dark(#D6E6FF24, #D6E6FF24);
     --color-border-emphasized: light-dark(#E4ECEF29, #E4ECEF29);
     --color-border-control: light-dark(#E4ECEF3D, #E4ECEF3D);
     --color-skeleton: light-dark(#d4d4d4, #525252);

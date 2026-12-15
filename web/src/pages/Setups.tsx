@@ -204,19 +204,19 @@ export default function Setups() {
 
   let body;
   if (!scan) {
-    body = <SetupsLoading title="Scanning markets" text="The first scan of the day can take a minute. The setups appear here by themselves." />;
+    body = <SetupsLoading title="Scanning markets" text="The first scan can take a minute. Setups appear here by themselves." />;
   } else if (scan.pending) {
     body = <SetupsLoading title={`Scanning ${labelInterval(scan.interval)} candles`}
-      text="Another scan is still running. This one starts as soon as it ends, usually within a minute or two. The page updates by itself." />;
+      text="Another scan is running. This one starts when it ends, and the page updates by itself." />;
   } else if (!setups.length) {
     body = <Card><EmptyState title="No setups right now"
-      description="A setup is listed when a strategy signals on a market where it has a backtest record. Closed markets and hidden markets are left out. The next scan runs automatically." /></Card>;
+      description="No strategy with a backtest record is signalling on an open market. The next scan runs by itself." /></Card>;
   } else {
     body = (
       <VStack gap={6}>
         <VStack gap={3}>
           <GroupHead title="Best picks" count={groups.best.length}
-            text="Made money after costs over enough past trades, with the bigger trends behind them. Practise these first." />
+            text="Made money after costs, with the bigger trends behind them. Practise these first." />
           {groups.best.length ? (
             <VStack gap={4}>
               <SetupCard lead s={groups.best[0]} onList={changeList} />
@@ -225,19 +225,19 @@ export default function Setups() {
                 : null}
             </VStack>
           ) : <Card><EmptyState isCompact title="No best pick right now"
-                description="None of the current setups passes every check. That is common: most strategies lose money after costs. Wait for the next scan, or practise a riskier option at a small risk to learn how it behaves." /></Card>}
+                description="None passes every check right now, which is common. Wait for the next scan, or practise a riskier option at a small risk." /></Card>}
         </VStack>
         {groups.riskier.length ? (
           <VStack gap={3}>
             <GroupHead title="Riskier options" count={groups.riskier.length}
-              text="Made money in the backtest but miss one check. Read the risks on each card first." />
+              text="Made money in the backtest but miss one check. Read the risks first." />
             <Grid columns={CARD_GRID} gap={4}>{groups.riskier.map((s) => <SetupCard key={`${s.symbol}-${s.strategy_id}`} s={s} onList={changeList} />)}</Grid>
           </VStack>
         ) : null}
         {groups.avoid.length ? (
           <Collapsible defaultIsOpen={false} trigger={
             <GroupHead title="Not recommended" count={groups.avoid.length}
-              text="Too few past trades, or they lost money after costs. Open to study them." />}>
+              text="Too few past trades, or they lost money after costs." />}>
             <Grid columns={CARD_GRID} gap={4}>{groups.avoid.map((s) => <SetupCard key={`${s.symbol}-${s.strategy_id}`} s={s} onList={changeList} />)}</Grid>
           </Collapsible>
         ) : null}
@@ -253,7 +253,6 @@ export default function Setups() {
   return (
     <VStack gap={6}>
       <PageHead title="Setups">
-        Each card shows the risk and reward on one scale, why the setup could work and what can go wrong.{' '}
         <Link href="#guide" onClick={(e) => { e.preventDefault(); go('guide'); }}>How to practise a trade</Link>
       </PageHead>
       {status ? <Text color="secondary" hasTabularNumbers>{status}</Text> : null}

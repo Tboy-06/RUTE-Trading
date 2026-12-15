@@ -3,6 +3,8 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { ReactNode } from 'react';
 import { useToast } from '@astryxdesign/core/Toast';
 import { api, ApiError, errorText } from '../lib/api';
+import { slideToPage } from '../lib/pageTransition';
+import { loadPage } from './pages';
 
 export const PAGES = ['setups', 'markets', 'analysis', 'lab', 'paper', 'journal', 'settings', 'guide'] as const;
 export type Page = (typeof PAGES)[number];
@@ -155,10 +157,25 @@ export function RuteProvider({ children }: { children: ReactNode }) {
     void triggerScan(true);
   }, [notify, triggerScan]);
 
+  // Changing page: load its file first, then slide to it from the side you moved towards
+  // (further down the side menu is forward). A later click wins over one still loading.
+  const shownPage = useRef(page);
+  const wantedPage = useRef(page);
+  const showPage = useCallback((p: Page) => {
+    wantedPage.current = p;
+    const run = () => {
+      if (wantedPage.current !== p || shownPage.current === p) return;
+      const direction = Math.sign(PAGES.indexOf(p) - PAGES.indexOf(shownPage.current));
+      shownPage.current = p;
+      slideToPage(() => setPage(p), direction);
+    };
+    loadPage(p).then(run, run);
+  }, []);
+
   const go = useCallback((p: Page) => {
     if (location.hash !== `#${p}`) history.pushState(null, '', `#${p}`);
-    setPage(p);
-  }, []);
+    showPage(p);
+  }, [showPage]);
 
   const openAnalysis = useCallback((symbol: string) => {
     setAsset(symbol);
@@ -175,14 +192,17 @@ export function RuteProvider({ children }: { children: ReactNode }) {
 
   // Page from the address bar.
   useEffect(() => {
-    const onHash = () => setPage(pageFromHash());
+    const onHash = () => showPage(pageFromHash());
     window.addEventListener('hashchange', onHash);
     window.addEventListener('popstate', onHash);
+    // The other pages' files, once this one has settled, so moving to them is instant.
+    const preload = window.setTimeout(() => PAGES.forEach((p) => void loadPage(p).catch(() => undefined)), 3000);
     return () => {
       window.removeEventListener('hashchange', onHash);
       window.removeEventListener('popstate', onHash);
+      window.clearTimeout(preload);
     };
-  }, []);
+  }, [showPage]);
 
   useEffect(() => {
     document.title = `${PAGE_TITLES[page]} · RUTE`;

@@ -23,7 +23,7 @@ export default function Guide() {
   return (
     <VStack gap={6} maxWidth={1100}>
       <PageHead title="Guide">
-        How to pick a setup, practise it with paper money and read the results. Everything here is practice: no real money moves.
+        How to pick a setup, practise it and read the results. No real money moves.
       </PageHead>
       <Grid columns={{ minWidth: 420, max: 2, repeat: 'fit' }} gap={4} align="start">
         <Panel title="1. Which setup to practise">

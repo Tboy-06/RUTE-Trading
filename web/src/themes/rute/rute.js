@@ -114,11 +114,11 @@ export const ruteTheme = {
     "--color-syntax-diff-header": "transparent",
     "--color-syntax-added-marker": "var(--color-syntax-punctuation)",
     "--color-syntax-removed-marker": "var(--color-syntax-punctuation)",
-    "--color-background-surface": "light-dark(#12232F, #12232F)",
-    "--color-background-body": "light-dark(#0E1B24, #0E1B24)",
-    "--color-background-card": "light-dark(#172C3A, #172C3A)",
-    "--color-background-popover": "light-dark(#1A3140, #1A3140)",
-    "--color-background-muted": "light-dark(#1C3443, #1C3443)",
+    "--color-background-surface": "light-dark(#D6E6FF08, #D6E6FF08)",
+    "--color-background-body": "light-dark(#0A1620, #0A1620)",
+    "--color-background-card": "light-dark(#D6E6FF0F, #D6E6FF0F)",
+    "--color-background-popover": "light-dark(#132A38F2, #132A38F2)",
+    "--color-background-muted": "light-dark(#D6E6FF1A, #D6E6FF1A)",
     "--color-accent": "light-dark(#F1ECE2, #F1ECE2)",
     "--color-accent-muted": "light-dark(#F1ECE21F, #F1ECE21F)",
     "--color-neutral": "light-dark(#0000000F, #ffffff1A)",
@@ -156,7 +156,7 @@ export const ruteTheme = {
     "--color-success-muted": "light-dark(#4CC38A2E, #4CC38A2E)",
     "--color-error-muted": "light-dark(#F06A5F2E, #F06A5F2E)",
     "--color-warning-muted": "light-dark(#E8A93B2E, #E8A93B2E)",
-    "--color-border": "light-dark(#E4ECEF17, #E4ECEF17)",
+    "--color-border": "light-dark(#D6E6FF24, #D6E6FF24)",
     "--color-border-emphasized": "light-dark(#E4ECEF29, #E4ECEF29)",
     "--color-border-control": "light-dark(#E4ECEF3D, #E4ECEF3D)",
     "--color-skeleton": "light-dark(#d4d4d4, #525252)",
@@ -402,7 +402,11 @@ export const ruteTheme = {
     },
     "segmented-control": {
       "base": {
-        "padding": "var(--spacing-1)"
+        "padding": "var(--spacing-1)",
+        "backgroundColor": "#D6E6FF0F",
+        "WebkitBackdropFilter": "blur(18px) saturate(150%)",
+        "backdropFilter": "blur(18px) saturate(150%)",
+        "boxShadow": "inset 0 0 0 1px #D6E6FF24"
       }
     },
     "segmented-control-item": {
@@ -419,7 +423,7 @@ export const ruteTheme = {
         "height": "max(calc(var(--size-element-lg) - 8px), 1lh)"
       },
       "selected": {
-        "boxShadow": "none"
+        "boxShadow": "inset 0 1px 0 #FFFFFF14"
       }
     },
     "switch": {
@@ -442,7 +446,12 @@ export const ruteTheme = {
     },
     "card": {
       "base": {
-        "padding": "var(--spacing-3)"
+        "padding": "var(--spacing-3)",
+        "backgroundImage": "linear-gradient(180deg, #D6E6FF1A, #D6E6FF0F)",
+        "borderColor": "#D6E6FF24",
+        "WebkitBackdropFilter": "blur(18px) saturate(150%)",
+        "backdropFilter": "blur(18px) saturate(150%)",
+        "boxShadow": "inset 0 1px 0 #FFFFFF14"
       },
       "variant:blue": {
         "--color-text-secondary": "light-dark(#474747, #b9b9b9)"
@@ -470,11 +479,71 @@ export const ruteTheme = {
       },
       "variant:yellow": {
         "--color-text-secondary": "light-dark(#474747, #b9b9b9)"
+      },
+      "variant:verdict-pass": {
+        "borderColor": "color-mix(in srgb, var(--color-success) 45%, #D6E6FF24)",
+        "boxShadow": "inset 0 1px 0 #FFFFFF14, 0 20px 40px -24px color-mix(in srgb, var(--color-success) 40%, transparent)"
+      },
+      "variant:verdict-warn": {
+        "borderColor": "color-mix(in srgb, var(--color-warning) 45%, #D6E6FF24)",
+        "boxShadow": "inset 0 1px 0 #FFFFFF14, 0 20px 40px -24px color-mix(in srgb, var(--color-warning) 40%, transparent)"
+      },
+      "variant:verdict-block": {
+        "borderColor": "color-mix(in srgb, var(--color-error) 45%, #D6E6FF24)",
+        "boxShadow": "inset 0 1px 0 #FFFFFF14, 0 20px 40px -24px color-mix(in srgb, var(--color-error) 40%, transparent)"
       }
     },
     "section": {
       "base": {
         "padding": "var(--spacing-3)"
+      }
+    },
+    "app-shell": {
+      "base": {
+        "background": "radial-gradient(60% 50% at 92% -8%, color-mix(in srgb, var(--rute-amb, #3B6FB0) 58%, transparent), transparent 70%), radial-gradient(50% 45% at -8% 40%, color-mix(in srgb, var(--rute-amb, #3B6FB0) 26%, #4678D240), transparent 70%), radial-gradient(#D6E4FF12 1px, transparent 1.3px) 0 0 / 22px 22px, #0A1620"
+      }
+    },
+    "app-shell-header": {
+      "base": {
+        "backgroundColor": "transparent"
+      }
+    },
+    "app-shell-sidenav": {
+      "base": {
+        "backgroundColor": "transparent"
+      }
+    },
+    "dialog": {
+      "base": {
+        "backgroundImage": "linear-gradient(180deg, #D6E6FF1A, #D6E6FF0F)",
+        "borderColor": "#D6E6FF24",
+        "WebkitBackdropFilter": "blur(18px) saturate(150%)",
+        "backdropFilter": "blur(18px) saturate(150%)",
+        "backgroundColor": "#10222EE0",
+        "boxShadow": "inset 0 1px 0 #FFFFFF14, var(--shadow-high)"
+      }
+    },
+    "popover": {
+      "base": {
+        "WebkitBackdropFilter": "blur(18px) saturate(150%)",
+        "backdropFilter": "blur(18px) saturate(150%)"
+      }
+    },
+    "selector-popup": {
+      "base": {
+        "WebkitBackdropFilter": "blur(18px) saturate(150%)",
+        "backdropFilter": "blur(18px) saturate(150%)"
+      }
+    },
+    "toast": {
+      "base": {
+        "WebkitBackdropFilter": "blur(18px) saturate(150%)",
+        "backdropFilter": "blur(18px) saturate(150%)"
+      }
+    },
+    "side-nav-item": {
+      "selected": {
+        "boxShadow": "inset 0 1px 0 #FFFFFF14, inset 0 0 0 1px #D6E6FF24"
       }
     }
   },
@@ -516,6 +585,18 @@ export const ruteTheme = {
               "base": 16,
               "ratio": 1.1736
             }
+          }
+        }
+      },
+      {
+        "when": {
+          "pointer": "coarse"
+        },
+        "value": {
+          "tokens": {
+            "--size-element-sm": "40px",
+            "--size-element-md": "44px",
+            "--size-element-lg": "48px"
           }
         }
       }

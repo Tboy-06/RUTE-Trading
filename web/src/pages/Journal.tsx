@@ -63,8 +63,7 @@ export default function Journal() {
   return (
     <VStack gap={6}>
       <PageHead title="Journal" end={<Button label="Refresh" icon={<Icon icon={ArrowPathIcon} />} onClick={() => void load()} />}>
-        Every listed setup is followed against live prices until it hits its stop or target. This is the forward test,
-        kept apart from your paper trades.
+        Every listed setup, followed live to its stop or target. Kept apart from your paper trades.
       </PageHead>
       {error ? <Banner status="error" title="Could not load the journal" description={error} /> : null}
       <Grid columns={{ minWidth: 200, max: 4, repeat: 'fit' }} gap={4}>

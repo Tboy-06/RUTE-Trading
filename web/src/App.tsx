@@ -1,5 +1,4 @@
-import { lazy, Suspense } from 'react';
-import type React from 'react';
+import { lazy, Suspense, useEffect, useMemo } from 'react';
 import { AppShell } from '@astryxdesign/core/AppShell';
 import { SideNav, SideNavHeading, SideNavItem, SideNavSection } from '@astryxdesign/core/SideNav';
 import { TopNav } from '@astryxdesign/core/TopNav';
@@ -25,28 +24,10 @@ import { post } from './lib/api';
 import { TradeDialog } from './components/TradeDialog';
 import { Toned } from './components/bits';
 import { QuickFind } from './components/QuickFind';
+import { pageComponent } from './app/pages';
+import { setMarketMood } from './lib/ambient';
 
-// After an update the old page files are gone: a page left open reloads once to get the new ones.
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function page<T extends React.ComponentType<any>>(load: () => Promise<{ default: T }>) {
-  return lazy(() => load().catch((e) => {
-    if (sessionStorage.getItem('rute.reloadedForUpdate') !== '1') {
-      sessionStorage.setItem('rute.reloadedForUpdate', '1');
-      location.reload();
-      return new Promise<{ default: T }>(() => undefined);
-    }
-    throw e;
-  }).then((m) => { sessionStorage.removeItem('rute.reloadedForUpdate'); return m; }));
-}
-
-const Setups = page(() => import('./pages/Setups'));
-const Markets = page(() => import('./pages/Markets'));
-const Analysis = page(() => import('./pages/Analysis'));
-const Lab = page(() => import('./pages/Lab'));
-const Paper = page(() => import('./pages/Paper'));
-const Journal = page(() => import('./pages/Journal'));
-const Settings = page(() => import('./pages/Settings'));
-const Guide = page(() => import('./pages/Guide'));
+const CandleSwitch = lazy(() => import('./components/CandleSwitch'));
 
 const NAV: { page: Page; label: string; icon: typeof QueueListIcon }[][] = [
   [
@@ -67,10 +48,10 @@ const NAV: { page: Page; label: string; icon: typeof QueueListIcon }[][] = [
 const SECTION_TITLES = ['Scan', 'Practice', 'You'];
 
 const CANDLES = [
-  { value: '15m', label: '15 min candles' },
-  { value: '1h', label: '1 hour candles' },
-  { value: '4h', label: '4 hour candles' },
-  { value: '1d', label: 'Daily candles' },
+  { value: '15m', label: '15 min candles', short: '15m' },
+  { value: '1h', label: '1 hour candles', short: '1h' },
+  { value: '4h', label: '4 hour candles', short: '4h' },
+  { value: '1d', label: 'Daily candles', short: '1D' },
 ];
 
 function ScanStatus() {
@@ -119,22 +100,19 @@ function Vix() {
 
 function CurrentPage() {
   const { page } = useRute();
-  switch (page) {
-    case 'markets': return <Markets />;
-    case 'analysis': return <Analysis />;
-    case 'lab': return <Lab />;
-    case 'paper': return <Paper />;
-    case 'journal': return <Journal />;
-    case 'settings': return <Settings />;
-    case 'guide': return <Guide />;
-    default: return <Setups />;
-  }
+  const Page = useMemo(() => pageComponent(page), [page]);
+  return <Page />;
 }
 
 export default function App() {
-  const { page, go, user, interval, changeInterval, triggerScan, scanning, sound, setSound } = useRute();
+  const { page, go, user, interval, changeInterval, triggerScan, scanning, sound, setSound, regime } = useRute();
   // Phones: the scan button shrinks to its icon so the top bar fits (768px is Astryx's md breakpoint).
   const isPhone = useMediaQuery('(max-width: 767px)');
+  // Wide screens: the candle sizes sit side by side in the glass switch (1280px is Astryx's xl).
+  const isWide = useMediaQuery('(min-width: 1280px)');
+
+  // The light behind the glass follows the market's mood.
+  useEffect(() => { setMarketMood(regime?.volatility_index); }, [regime]);
 
   const logout = async () => {
     try { await post('/api/auth/logout'); } finally { location.href = '/login.html'; }
@@ -166,6 +144,11 @@ export default function App() {
     </SideNav>
   );
 
+  const candleMenu = (
+    <Selector label="Candle size" isLabelHidden size="sm" options={CANDLES} value={interval}
+      onChange={(v) => v && changeInterval(v)} />
+  );
+
   const topNav = (
     <TopNav
       label="Market context"
@@ -178,8 +161,11 @@ export default function App() {
       endContent={
         <HStack gap={2} vAlign="center">
           <QuickFind pages={NAV.flat()} />
-          <Selector label="Candle size" isLabelHidden size="sm" options={CANDLES} value={interval}
-            onChange={(v) => v && changeInterval(v)} />
+          {isWide ? (
+            <Suspense fallback={candleMenu}>
+              <CandleSwitch candles={CANDLES} value={interval} onChange={changeInterval} />
+            </Suspense>
+          ) : candleMenu}
           <IconButton label={sound ? 'Sound on for new setups' : 'Sound off'} tooltip={sound ? 'Sound on for new setups' : 'Sound off'}
             variant="ghost" size="sm" icon={<Icon icon={sound ? SpeakerWaveIcon : SpeakerXMarkIcon} />}
             onClick={() => setSound(!sound)} />

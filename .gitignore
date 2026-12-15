@@ -12,6 +12,8 @@ downloads/
 eggs/
 .eggs/
 lib/
+# ...but not the web app's helpers (api, charts, formats, motion), which the build needs.
+!web/src/lib/
 lib64/
 parts/
 sdist/
