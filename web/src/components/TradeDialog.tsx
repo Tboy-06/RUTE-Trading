@@ -20,6 +20,7 @@ import { ApiError, errorText, post } from '../lib/api';
 import { fmtMoney, fmtPrice } from '../lib/format';
 import { Side, Toned } from './bits';
 import { RRuler } from './RRuler';
+import { MiniChart } from './MiniChart';
 
 const LEVEL: Record<string, { icon: typeof CheckCircleIcon; color: 'success' | 'warning' | 'error'; word: string }> = {
   BLOCK: { icon: NoSymbolIcon, color: 'error', word: 'Blocks the trade' },
@@ -103,6 +104,8 @@ export function TradeDialog() {
               <MetadataListItem label="Target"><Text hasTabularNumbers>{fmtPrice(s.tp1)}</Text></MetadataListItem>
             </MetadataList>
             <RRuler action={s.action} entry={s.entry} sl={s.sl} tp1={s.tp1} tp2={s.tp2} price={result.live_price} size="lg" />
+            <MiniChart symbol={s.symbol || trade?.symbol || ''} interval={s.interval || trade?.interval || '1h'}
+              levels={{ entry: s.entry, sl: s.sl, tp1: s.tp1 }} />
             {sum ? (
               <HStack gap={2} wrap="wrap">
                 <Toned tone={sum.block ? 'error' : 'neutral'}>{sum.block} blocking</Toned>

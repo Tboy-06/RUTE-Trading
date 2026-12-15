@@ -13,6 +13,8 @@ import type { TableColumn } from '@astryxdesign/core/Table';
 import { Pagination } from '@astryxdesign/core/Pagination';
 import { Selector } from '@astryxdesign/core/Selector';
 import { EmptyState } from '@astryxdesign/core/EmptyState';
+import { List, ListItem } from '@astryxdesign/core/List';
+import { useMediaQuery } from '@astryxdesign/core/hooks';
 import { PresentationChartLineIcon } from '@heroicons/react/24/outline';
 import { useRute } from '../app/rute';
 import { fmtPct, fmtPrice, toneOf } from '../lib/format';
@@ -31,6 +33,8 @@ export default function Markets() {
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
+  // Phones get one row per market instead of a table that scrolls sideways (768px is Astryx's md breakpoint).
+  const isPhone = useMediaQuery('(max-width: 767px)');
 
   const rows: any[] = useMemo(() => {
     let all: any[] = scan?.all_results || [];
@@ -89,7 +93,7 @@ export default function Markets() {
     <VStack gap={6}>
       <PageHead title="Markets">
         {(scan?.all_results || []).length} markets from the last scan, with the strategies' combined bias.
-        Avg win rate counts only proven strategies that are signalling now.
+        {isPhone ? ' Tap a market to open its chart.' : ' Avg win rate counts only proven strategies that are signalling now.'}
       </PageHead>
       <HStack gap={3} hAlign="between" vAlign="end" wrap="wrap">
         <Selector label="Market type" isLabelHidden options={CATEGORIES} value={category} width={240}
@@ -103,11 +107,41 @@ export default function Markets() {
           </HStack>
         </form>
       </HStack>
+      {isPhone ? (
+        <Card padding={0}>
+          {shown.length ? (
+            <List hasDividers>
+              {shown.map((r) => (
+                <ListItem key={r.symbol} onClick={() => openAnalysis(r.symbol)}
+                  label={<Text weight="medium" maxLines={1}>{r.name}</Text>}
+                  description={
+                    <HStack gap={2} vAlign="center" wrap="wrap">
+                      <Text type="supporting" color="secondary">{r.symbol}</Text>
+                      {r.confluence === 'BUY' || r.confluence === 'SELL'
+                        ? <HStack gap={1} vAlign="center"><Side action={r.confluence} /><Text type="supporting" color="secondary" hasTabularNumbers>{r.confluence_score ?? 0}%</Text></HStack>
+                        : <Text type="supporting" color="secondary">Neutral</Text>}
+                    </HStack>
+                  }
+                  endContent={
+                    <VStack gap={0} hAlign="end">
+                      <Text hasTabularNumbers>{fmtPrice(r.current_price)}</Text>
+                      <Toned tone={toneOf(r.change_pct)} type="supporting" tabular>{fmtPct(r.change_pct)}</Toned>
+                    </VStack>
+                  } />
+              ))}
+            </List>
+          ) : (
+            <EmptyState isCompact title={scan ? 'No markets match' : 'Scanning markets'}
+              description={scan ? 'Press Analyze ticker to open an exact ticker such as AAPL or EURUSD=X.' : 'The first scan can take a minute.'} />
+          )}
+        </Card>
+      ) : (
       <Card padding={0}>
         <Table<any> data={shown} columns={columns} idKey="symbol" hasHover dividers="rows"
           emptyState={<EmptyState isCompact title={scan ? 'No markets match' : 'Scanning markets'}
             description={scan ? 'Press Analyze ticker to open an exact ticker such as AAPL or EURUSD=X.' : 'The first scan can take a minute.'} />} />
       </Card>
+      )}
       <Pagination page={current} onChange={setPage} totalItems={rows.length} pageSize={pageSize}
         pageSizeOptions={[25, 50, 100]} onPageSizeChange={(n) => { setPageSize(n); setPage(1); }} />
     </VStack>
