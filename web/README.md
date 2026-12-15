@@ -34,7 +34,8 @@ npm run build     # writes the built pages into ../static; commit them
 - **Atkinson Hyperlegible Next** for all text, drawn so 0/O and 1/l/I cannot be confused (tickers like
   SUI20947-USD, prices like 0.00000323). **Atkinson Hyperlegible Mono** for prices, so digits line up.
 - **The R ruler** (`src/components/RRuler.tsx`) is the one bold element: every setup draws its stop (1R) and
-  targets on one scale, with a marker for the price now.
+  targets on one scale, with a marker for the price now. In the trade box the stop and target have handles:
+  drag them, or select one and use the arrow keys.
 
 - **Motion only answers something:** the ruler grows out of the entry once, the price dot glides to each new
   price, and changing figures count to their new value (Anime.js, the only animation library). Reduced-motion

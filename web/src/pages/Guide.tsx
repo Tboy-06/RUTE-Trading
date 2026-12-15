@@ -57,6 +57,7 @@ export default function Guide() {
             <>Pick a card, ideally a best pick. Press <B>Chart</B> to see the price with the setup's entry, stop and target lines.</>,
             <>Press <B>Practice trade</B>. RUTE runs 24 checks with the live price: is the price still near the entry, is the market open, is big news due, do you already hold something similar, have you reached your daily loss limit.</>,
             <>Read the result. A blocking problem stops the trade. Warnings let you go on once you tick that you read them.</>,
+            <>To practise your own levels, drag the stop or the target on the ruler, or select one and use the arrow keys. The checks and the size run again for your levels. The strategy's record was earned with its own levels, so RUTE warns that it does not apply to yours. <B>Use the strategy's levels</B> puts them back.</>,
             <>Press <B>Place paper trade</B>. The size is worked out for you, so that hitting the stop costs your risk per trade: 1% of your balance unless you change it in Settings.</>,
             <>RUTE watches the trade while this laptop runs it. It closes the trade at the stop or the target, and moves the stop to your entry once the trade is 1R in profit, so a winner cannot turn into a full loss.</>,
             <>Follow open trades, your balance curve and every closed trade on <B>Paper trading</B>.</>,

@@ -23,6 +23,8 @@ class TradeRequest(BaseModel):
     strategy_id: Optional[str] = None
     action: Optional[str] = None
     interval: Optional[str] = None
+    sl: Optional[float] = None    # the trader's own stop, moved on the R ruler
+    tp1: Optional[float] = None   # the trader's own target
     acknowledge_warnings: bool = False
 
 
@@ -119,6 +121,10 @@ def _prepare(req: TradeRequest, user: Dict[str, Any]):
     setup = trade_checker.find_listed_setup(req.symbol, req.strategy_id, req.action, req.interval)
     if not setup:
         raise HTTPException(404, "This setup is no longer on the list. Refresh and pick again.")
+    try:
+        setup = trade_checker.apply_own_levels(setup, req.sl, req.tp1)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
     live = get_live_price(setup["symbol"])
     result = trade_checker.check_trade(user["id"], setup, live)
     return setup, live, result

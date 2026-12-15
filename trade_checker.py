@@ -16,6 +16,7 @@ it in CHECKS.
 """
 
 import re
+import math
 import time
 from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, List, Optional
@@ -270,6 +271,16 @@ def check_rr(c: CheckContext):
     return _r("reward_risk", PASS, "Reward vs risk", f"Risk 1 to make {rr:.2f} from the current price.")
 
 
+def check_own_levels(c: CheckContext):
+    """Only when the trader moved the stop or target: the strategy's record was earned with its own levels."""
+    if not c.setup.get("own_levels"):
+        return None
+    return _r("own_levels", WARN, "Your own stop and target",
+              f"The strategy's backtest used a stop at {float(c.setup['strategy_sl']):g} and a target at "
+              f"{float(c.setup['strategy_tp1']):g}. Your levels have no track record, so its win rate and "
+              "results do not apply to them.")
+
+
 def check_backtest(c: CheckContext):
     n = int(c.setup.get("total_trades") or 0)
     avg_r = c.setup.get("avg_r")
@@ -366,7 +377,7 @@ CHECKS: List[Callable[[CheckContext], Optional[Dict[str, str]]]] = [
     protections.check_drawdown, protections.check_loss_streak, protections.check_symbol_cooldown,
     check_max_positions,
     check_duplicate, check_data_health, check_stale, check_stop_side, check_stop_distance, check_target_side,
-    check_entry_drift, check_rr, check_size, check_backtest, check_correlation, check_spread, check_news,
+    check_entry_drift, check_rr, check_own_levels, check_size, check_backtest, check_correlation, check_spread, check_news,
     check_brain,
 ]
 
@@ -375,9 +386,61 @@ CHECKS: List[Callable[[CheckContext], Optional[Dict[str, str]]]] = [
 # Entry points
 # ---------------------------------------------------------------
 
+# How far a trader may move the levels, in multiples of the strategy's own risk (entry to stop).
+OWN_STOP_R = (0.25, 3.0)
+OWN_TARGET_R = (0.25, 10.0)
+
+
+def apply_own_levels(setup: Dict[str, Any], sl: Optional[float] = None,
+                     tp1: Optional[float] = None) -> Dict[str, Any]:
+    """A copy of a listed setup with the trader's own stop and/or target. The symbol, direction and entry
+    stay the scanner's; the levels must sit on the right side of the entry and within the limits above.
+    Raises ValueError with a plain message when they do not."""
+    if sl is None and tp1 is None:
+        return setup
+    entry = float(setup["entry"])
+    base_sl, base_tp = float(setup["sl"]), float(setup["tp1"])
+    unit = abs(entry - base_sl)
+    buy = setup.get("action") == "BUY"
+    if unit <= 0:
+        raise ValueError("This setup has no stop distance to measure your levels against.")
+
+    def away(price: Optional[float], what: str) -> Optional[float]:
+        if price is None:
+            return None
+        try:
+            price = float(price)
+        except (TypeError, ValueError):
+            raise ValueError(f"The {what} must be a price.")
+        if not math.isfinite(price) or price <= 0:
+            raise ValueError(f"The {what} must be a price above zero.")
+        return price
+
+    sl, tp1 = away(sl, "stop"), away(tp1, "target")
+    if sl is not None:
+        if (buy and sl >= entry) or (not buy and sl <= entry):
+            raise ValueError(f"The stop must be {'below' if buy else 'above'} the entry for a "
+                             f"{'buy' if buy else 'sell'}.")
+        r = abs(entry - sl) / unit
+        if not OWN_STOP_R[0] <= r <= OWN_STOP_R[1]:
+            raise ValueError(f"Keep the stop between {OWN_STOP_R[0]:g} and {OWN_STOP_R[1]:g} times the "
+                             "strategy's stop distance from the entry.")
+    if tp1 is not None:
+        if (buy and tp1 <= entry) or (not buy and tp1 >= entry):
+            raise ValueError(f"The target must be {'above' if buy else 'below'} the entry for a "
+                             f"{'buy' if buy else 'sell'}.")
+        r = abs(tp1 - entry) / unit
+        if not OWN_TARGET_R[0] <= r <= OWN_TARGET_R[1]:
+            raise ValueError(f"Keep the target between {OWN_TARGET_R[0]:g} and {OWN_TARGET_R[1]:g} times the "
+                             "strategy's stop distance from the entry.")
+    return {**setup, "sl": base_sl if sl is None else sl, "tp1": base_tp if tp1 is None else tp1,
+            "tp2": None, "strategy_sl": base_sl, "strategy_tp1": base_tp, "own_levels": True}
+
+
 def find_listed_setup(symbol: str, strategy_id: Optional[str], action: Optional[str],
                       interval: Optional[str] = None) -> Optional[Dict[str, Any]]:
-    """Trades are only taken from setups the scanner is currently listing (never from client-sent numbers).
+    """Trades are only taken from setups the scanner is currently listing. The browser never sends the symbol's
+    entry or direction as numbers; it may only move the stop and target, through apply_own_levels.
     Looks through every candle size, the one on the user's screen first, then the newest scan."""
     import scanner
     found = [s for s in scanner.all_listed_setups()
