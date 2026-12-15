@@ -119,8 +119,10 @@ function SetupCard({ s, onList, lead = false }: { s: any; onList: (list: 'watchl
         <Reasons s={s} split={lead} />
         <HStack gap={2} wrap="wrap">
           <Button label="Practice trade" variant={lvl === 'avoid' ? 'secondary' : 'primary'}
+            tooltip="Check it at the live price, then place it with paper money"
             onClick={() => openTrade({ symbol: s.symbol, strategy_id: s.strategy_id || '', action: s.action, interval: s.interval || interval })} />
-          <Button label="Chart" icon={<Icon icon={PresentationChartLineIcon} />} onClick={() => openAnalysis(s.symbol)} />
+          <Button label="Chart" icon={<Icon icon={PresentationChartLineIcon} />}
+            tooltip={`Open the ${s.name} price chart on the Analysis page`} onClick={() => openAnalysis(s.symbol)} />
           <IconButton label={`Copy the ${s.name} setup`} tooltip="Copy the setup as text" icon={<Icon icon="copy" />} onClick={copy} />
         </HStack>
       </VStack>

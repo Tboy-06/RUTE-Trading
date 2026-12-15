@@ -1,0 +1,1 @@
+import{n as e,t}from"./SegmentedControlItem-C3CqJBZQ.js";import{ps as n}from"./CheckboxInput-CgqiQeZ_.js";var r=n();function i({candles:n,value:i,onChange:a}){return(0,r.jsx)(e,{label:`Candle size`,size:`sm`,value:i,onChange:a,children:n.map(e=>(0,r.jsx)(t,{value:e.value,label:e.short},e.value))})}export{i as default};

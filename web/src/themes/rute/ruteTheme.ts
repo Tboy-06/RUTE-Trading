@@ -75,7 +75,9 @@ export const ruteTheme = defineTheme({
   },
   tokens: {
     '--color-background-body': both(HARBOUR.night),
-    '--color-background-surface': both(GLASS.faint),
+    // Solid: Astryx also writes tooltip text, status-dot rings and step numbers in this colour,
+    // so see-through here makes them vanish. The page area gets its glass below (layout-content).
+    '--color-background-surface': both(HARBOUR.night),
     '--color-background-card': both(GLASS.base),
     '--color-background-muted': both(GLASS.raised),
     '--color-background-popover': both(HARBOUR.popover),
@@ -122,6 +124,8 @@ export const ruteTheme = defineTheme({
     'app-shell': { base: { background: `${NIGHT_SKY}, ${HARBOUR.night}` } },
     'app-shell-header': { base: { backgroundColor: 'transparent' } },
     'app-shell-sidenav': { base: { backgroundColor: 'transparent' } },
+    // The page area: a faint pane of glass, so the sky shows through.
+    'layout-content': { base: { backgroundColor: GLASS.faint } },
     // Glass, flat level (Astryx elevation "none"): cards sit on the page, so only a lit top edge.
     card: {
       base: { ...glassPanel, boxShadow: `inset 0 1px 0 ${GLASS.shine}` },

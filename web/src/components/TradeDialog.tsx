@@ -2,8 +2,11 @@
 // The trade check: 24 checks against the live price before a paper trade opens.
 // Blocking checks stop the trade; warnings need the box ticked.
 // The stop and target can be dragged on the R ruler: the checks and the size then run again for them.
+// Astryx's scrolling dialog: the middle scrolls, and the footer with the buttons stays on screen
+// however tall the checks and the chart make the box.
 import { useEffect, useRef, useState } from 'react';
 import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog';
+import { Layout, LayoutContent, LayoutFooter } from '@astryxdesign/core/Layout';
 import { VStack } from '@astryxdesign/core/VStack';
 import { HStack } from '@astryxdesign/core/HStack';
 import { Text } from '@astryxdesign/core/Text';
@@ -177,11 +180,20 @@ export function TradeDialog() {
   };
 
   return (
-    <Dialog isOpen={!!trade} onOpenChange={(o) => { if (!o) closeTrade(); }} width={560} purpose="form">
-      <DialogHeader onOpenChange={(o) => { if (!o) closeTrade(); }}
-        title={result ? `${s.name || s.symbol}` : 'Checking the trade'}
-        subtitle={result ? <HStack gap={1} vAlign="center"><Side action={s.action} /><Text color="secondary">{s.strategy}</Text></HStack> : undefined} />
-      <VStack gap={4} padding={4}>
+    <Dialog isOpen={!!trade} onOpenChange={(o) => { if (!o) closeTrade(); }} width={560} purpose="form" maxHeight="90dvh">
+      <Layout
+        header={
+          <DialogHeader onOpenChange={(o) => { if (!o) closeTrade(); }}
+            title={result ? `${s.name || s.symbol}` : 'Checking the trade'}
+            subtitle={result ? <HStack gap={1} vAlign="center"><Side action={s.action} /><Text color="secondary">{s.strategy}</Text></HStack> : undefined} />
+        }
+        content={
+      <LayoutContent padding={4}>
+      <VStack gap={4}>
+        <Text type="supporting" color="secondary">
+          A practice trade with paper money: RUTE checks it at the live price, and if nothing blocks it you can place it.
+          No real money moves and no broker account is needed.
+        </Text>
         {error ? <Banner status="error" title="The check did not run" description={error} /> : null}
         {!result && !error ? (
           <HStack gap={2} vAlign="center"><Spinner aria-label="Checking" /><Text color="secondary">Checking at the live price</Text></HStack>
@@ -232,17 +244,28 @@ export function TradeDialog() {
                 <Checks items={passed} />
               </Collapsible>
             ) : null}
-            {result.can_trade && result.needs_ack ? (
-              <CheckboxInput label="I read the warnings and still want this trade" value={ack} onChange={setAck} />
-            ) : null}
-            <HStack gap={2} hAlign="end">
-              <Button label={result.can_trade ? 'Cancel' : 'Close'} variant="ghost" onClick={closeTrade} />
-              {result.can_trade ? <Button label="Place paper trade" variant="primary" isLoading={placing} isDisabled={rechecking} onClick={place} /> : null}
-            </HStack>
-            <Text type="supporting" color="secondary">Paper trading only. Not financial advice.</Text>
           </VStack>
         ) : null}
       </VStack>
+      </LayoutContent>
+        }
+        footer={result ? (
+          <LayoutFooter padding={4} hasDivider>
+            <VStack gap={3}>
+              {result.can_trade && result.needs_ack ? (
+                <CheckboxInput label="I read the warnings and still want this trade" value={ack} onChange={setAck} />
+              ) : null}
+              <HStack gap={2} hAlign="between" vAlign="center" wrap="wrap">
+                <Text type="supporting" color="secondary">Paper trading only. Not financial advice.</Text>
+                <HStack gap={2}>
+                  <Button label={result.can_trade ? 'Cancel' : 'Close'} variant="ghost" onClick={closeTrade} />
+                  {result.can_trade ? <Button label={placing ? 'Placing' : 'Place paper trade'} variant="primary" isLoading={placing} isDisabled={rechecking} onClick={place} /> : null}
+                </HStack>
+              </HStack>
+            </VStack>
+          </LayoutFooter>
+        ) : undefined}
+      />
     </Dialog>
   );
 }

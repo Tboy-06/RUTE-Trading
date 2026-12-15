@@ -114,7 +114,7 @@ export const ruteTheme = {
     "--color-syntax-diff-header": "transparent",
     "--color-syntax-added-marker": "var(--color-syntax-punctuation)",
     "--color-syntax-removed-marker": "var(--color-syntax-punctuation)",
-    "--color-background-surface": "light-dark(#D6E6FF08, #D6E6FF08)",
+    "--color-background-surface": "light-dark(#0A1620, #0A1620)",
     "--color-background-body": "light-dark(#0A1620, #0A1620)",
     "--color-background-card": "light-dark(#D6E6FF0F, #D6E6FF0F)",
     "--color-background-popover": "light-dark(#132A38F2, #132A38F2)",
@@ -511,6 +511,11 @@ export const ruteTheme = {
     "app-shell-sidenav": {
       "base": {
         "backgroundColor": "transparent"
+      }
+    },
+    "layout-content": {
+      "base": {
+        "backgroundColor": "#D6E6FF08"
       }
     },
     "dialog": {
